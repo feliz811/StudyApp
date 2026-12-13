@@ -7,7 +7,7 @@ const DB=(()=>{
   return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k))};
 })();
 
-const K='bk1',VER='0.1.0',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const K='bk1',VER='0.1.1',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blankAns=()=>({t:'journal',multi:false,opts:[{x:'',ok:true},{x:'',ok:false},{x:'',ok:false}],j:{d:[{a:'',v:''}],c:[{a:'',v:''}]},num:'',ta:'',td:[{a:'',v:''},{a:'',v:''}],tc:[{a:'',v:''}],tr:{rows:[{a:'',d:'',c:''}],sum:false}});
 const Q=(n,lv,tg,tx,mats,ans)=>({id:uid(),n,lv,tg,tx,mats,ans:{...blankAns(),...ans}});
@@ -72,7 +72,7 @@ const home=()=>{const d=days(),ids=new Set(allQ().map(x=>x.q.id)),an=new Set(D.h
 <div><div class="g">今日の学習時間</div><div id="td" class="n big">${f(today())}</div><button data-a="start" class="bt pr" style="width:160px;height:44px;border-radius:22px;font-size:15px;margin-top:8px">${D.run?'計測画面へ':'計測する'}</button></div></div>
 <h2>学習履歴</h2>${graph()}`};
 const hist=s=>s.length?`<div style="margin-top:24px"><div class="g">今日のストップウォッチ履歴</div>${s.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:4px"><span>${hm(x.s)} – ${hm(x.e)}</span><span class="n">${f(x.sec)}</span></div>`).join('')}</div>`:'';
-const bgm=()=>`<div style="margin-top:24px"><div class="g">BGM</div>${D.vids.length?`<div style="display:flex;gap:12px;margin-top:8px"><div style="width:200px;height:200px;flex:none;border-radius:12px;background:var(--sf);overflow:hidden"><iframe src="https://www.youtube.com/embed/${D.vids[cur]?D.vids[cur].id:''}" width="200" height="200" style="border:0" allow="autoplay;encrypted-media" title="BGM"></iframe></div><div style="flex:1;height:200px;overflow-y:auto">${D.vids.map((v,i)=>`<button data-a="pick" data-i="${i}" class="vr ${i==cur?'bl':''}">${i==cur?'▶ ':''}${esc(v.name)}</button>`).join('')}</div></div>`:'<button data-a="bgm" class="g" style="text-decoration:underline;margin-top:8px">動画を登録する</button>'}</div>`;
+const bgm=()=>`<div style="margin-top:24px"><div class="g">BGM</div>${D.vids.length?`<div style="display:flex;gap:12px;margin-top:8px"><div style="width:200px;height:200px;flex:none;border-radius:12px;background:var(--sf);overflow:hidden"><div id="bgs" style="width:200px;height:200px"></div></div><div style="flex:1;height:200px;overflow-y:auto">${D.vids.map((v,i)=>`<button data-a="pick" data-i="${i}" class="vr ${i==cur?'bl':''}">${i==cur?'▶ ':''}${esc(v.name)}</button>`).join('')}</div></div>`:'<button data-a="bgm" class="g" style="text-decoration:underline;margin-top:8px">動画を登録する</button>'}</div>`;
 const watch=()=>{const r=D.run,b=r.mode=='break',st=b?['休憩中','gn']:['計測中','bl'];
 return H('ストップウォッチ')+`<div style="text-align:center;margin-top:20px"><div class="${st[1]}" style="font-size:14px">● ${st[0]}</div><div id="tm" class="n" style="font-size:84px;line-height:1;margin-top:12px"></div></div>
 <div class="bar" style="margin-top:32px"><i style="background:var(${b?'--gn':'--bl'})"></i></div>
@@ -273,9 +273,17 @@ if(sh=='rec'){const e=Math.floor(D.run.acc);c=`<div style="font-weight:700;font-
 return `<div class="ov" data-a="${sh=='rec'?'rcx':'shx'}"></div><div class="sh${sh=='calc'?' cs':''}">${c}</div>`}
 /* ---- 描画 ---- */
 const VIEWS={home,watch,set,exam,bgm:bgmv,bk,list,edit,res:resv,solve};
+let bgId='';
+function bgSync(){const id=D.vids[cur]?D.vids[cur].id:'';let h=$('#bgh');
+if(!id){if(h)h.remove();bgId='';return}
+const sl=V=='watch'?$('#bgs'):null;
+if(!h){if(!sl)return;h=document.createElement('div');h.id='bgh';h.style.cssText='position:absolute;width:200px;height:200px;border-radius:12px;overflow:hidden;z-index:1;background:var(--sf)';document.body.appendChild(h)}
+if(bgId!=id){bgId=id;h.innerHTML='<iframe src="https://www.youtube.com/embed/'+id+'" width="200" height="200" style="border:0" allow="autoplay;encrypted-media" title="BGM"></iframe>'}
+if(sl){const r=sl.getBoundingClientRect();h.style.left=(r.left+window.scrollX)+'px';h.style.top=(r.top+window.scrollY)+'px';h.style.pointerEvents=''}else{h.style.left='-400px';h.style.top='0px';h.style.pointerEvents='none'}}
+window.addEventListener('resize',()=>bgSync());
 function render(){const y=window.scrollY,same=lastV==V+tab;const n=['home','list','edit'].includes(V);
 const sp=V=='solve'&&$('#pt')?[$('#pt').scrollTop,$('#pb').scrollTop]:null;$('#m').className=n?'nv':V=='solve'?'sv':'';$('#m').innerHTML=VIEWS[V]()+(['home','list'].includes(V)?nav():'')+(sh?sheet():'');
-if(V=='solve'&&S.ph)$('#pt').style.flex='0 0 '+S.ph+'px';if(sp&&same){$('#pt').scrollTop=sp[0];$('#pb').scrollTop=sp[1]}lastV=V+tab;if(same)window.scrollTo(0,y);else window.scrollTo(0,0);tick()}
+if(V=='solve'&&S.ph)$('#pt').style.flex='0 0 '+S.ph+'px';if(sp&&same){$('#pt').scrollTop=sp[0];$('#pb').scrollTop=sp[1]}lastV=V+tab;if(same)window.scrollTo(0,y);else window.scrollTo(0,0);bgSync();tick()}
 function tick(){if(V=='watch'&&D.run){const r=D.run,e=elapsed();let t,w,c='';
 if(r.mode=='break'){const m=600-(Date.now()-r.bs)/1e3;if(m>0){t=mm(Math.ceil(m));w=m/6}else{t='<span style="position:relative">'+mm(-m)+'<span style="position:absolute;right:100%">+</span></span>';w=0;c='gn'}}
 else{t=f(e);w=Math.max(0,100-e/15);c=e>=1500?'bl':''}
@@ -288,7 +296,7 @@ if(a=='back'){if(V=='watch'&&r){if(r.mode=='run'){r.acc=elapsed();r.t0=0;r.mode=
 else if(V=='solve'&&S&&!S.done&&!S.pv&&sh!='leave'){sh='leave'}
 else{if(V=='solve')recQ();sh=null;V=V=='solve'?(S.pv?'edit':'list'):V=='res'?'edit':V=='edit'?'list':(BK[V]||'home')}}
 else if(['home','list','set','exam','bgm','bk'].includes(a)){V=a;sh=null}
-else if(a=='start'){if(!D.run)D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};else if(D.run.mode=='pause'){D.run.t0=Date.now();D.run.mode='run'}cur=D.vids.length?Math.random()*D.vids.length|0:0;V='watch'}
+else if(a=='start'){if(!D.run){D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};if(!$('#bgh'))cur=D.vids.length?Math.random()*D.vids.length|0:0}else if(D.run.mode=='pause'){D.run.t0=Date.now();D.run.mode='run'}V='watch'}
 else if(a=='resume'){if(r.mode=='break')D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};else{r.t0=Date.now();r.mode='run'}}
 else if(a=='brk'){push(r.st,Date.now(),elapsed());D.run={st:Date.now(),acc:0,t0:0,mode:'break',bs:Date.now()}}
 else if(a=='end'){r.acc=elapsed();r.t0=0;r.mode='pause';sh='rec'}
