@@ -1,0 +1,358 @@
+/* IndexedDB への保存(キー 'D' にアプリの全データを1つのオブジェクトで保存) */
+const DB=(()=>{
+  const NAME='bookkeeping',STORE='kv';let dbp=null;
+  const open=()=>new Promise((res,rej)=>{const r=indexedDB.open(NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  const db=()=>dbp||(dbp=open());
+  const tx=async(mode,fn)=>{const d=await db();return new Promise((res,rej)=>{const t=d.transaction(STORE,mode),q=fn(t.objectStore(STORE));t.oncomplete=()=>res(q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
+  return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k))};
+})();
+
+const K='bk1',VER='0.1.0',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const uid=()=>Math.random().toString(36).slice(2,9);
+const blankAns=()=>({t:'journal',multi:false,opts:[{x:'',ok:true},{x:'',ok:false},{x:'',ok:false}],j:{d:[{a:'',v:''}],c:[{a:'',v:''}]},num:'',ta:'',td:[{a:'',v:''},{a:'',v:''}],tc:[{a:'',v:''}],tr:{rows:[{a:'',d:'',c:''}],sum:false}});
+const Q=(n,lv,tg,tx,mats,ans)=>({id:uid(),n,lv,tg,tx,mats,ans:{...blankAns(),...ans}});
+const sample=()=>({id:uid(),n:'サンプル問題',us:[{id:uid(),n:'I 出題画面の確認',qs:[
+Q('I-1 仕入の仕訳','基本','3','次の取引を仕訳しなさい。\n商品450,000円を掛けで仕入れた。',[],{t:'journal',j:{d:[{a:'仕入',v:'450000'}],c:[{a:'買掛金',v:'450000'}]}}),
+Q('I-2 売上原価','基本','3','当期の売上原価を求めなさい。',[{t:'text',x:'期首商品棚卸高 40,000円\n当期仕入高 450,000円\n期末商品棚卸高 50,000円'}],{t:'number',num:'440000'}),
+Q('I-3 決算整理（単一選択）','基本','2','売上原価を計算するため、期首商品棚卸高を仕入勘定に振り替える仕訳として正しいものを選びなさい。',[],{t:'choice',multi:false,opts:[{x:'(借)仕入 (貸)繰越商品',ok:true},{x:'(借)繰越商品 (貸)仕入',ok:false},{x:'(借)売上原価 (貸)仕入',ok:false}]}),
+Q('I-4 貸倒引当金（複数選択）','応用','2','貸倒引当金について、正しいものをすべて選びなさい。',[],{t:'choice',multi:true,opts:[{x:'債権の期末残高に貸倒実績率を乗じて設定する',ok:true},{x:'差額補充法では、設定額と残高との差額だけを繰り入れる',ok:true},{x:'貸倒引当金は負債の勘定として表示する',ok:false},{x:'貸倒引当金繰入は貸借対照表の項目である',ok:false}]}),
+Q('I-5 仕入勘定','応用','5','決算整理後の仕入勘定を完成させなさい。',[{t:'text',x:'期首商品棚卸高 40,000円\n当期仕入高(買掛金180,000円・現金60,000円)\n期末商品棚卸高 50,000円\n売上原価は損益勘定へ振り替える'}],{t:'t',ta:'仕入',td:[{a:'買掛金',v:'180000'},{a:'現金',v:'60000'},{a:'繰越商品',v:'40000'}],tc:[{a:'繰越商品',v:'50000'},{a:'損益',v:'230000'}]}),
+Q('I-6 決算整理後残高試算表','応用','10','決算整理事項にもとづき、決算整理後残高試算表の空欄を埋めなさい。',[{t:'text',x:'決算整理事項\n(1) 期末商品棚卸高は50,000円である。\n(2) 売掛金の期末残高に対し2%の貸倒引当金を設定する（差額補充法）。'},{t:'trial',sum:true,rows:[{a:'現金',d:'120000',c:''},{a:'売掛金',d:'300000',c:''},{a:'繰越商品',d:'40000',c:''},{a:'買掛金',d:'',c:'180000'},{a:'資本金',d:'',c:'230000'},{a:'売上',d:'',c:'900000'},{a:'仕入',d:'850000',c:''}]}],{t:'trial',tr:{sum:true,rows:[
+{a:'現金',d:'120000',c:'',aa:false,ad:false,ac:false},{a:'売掛金',d:'300000',c:'',aa:false,ad:false,ac:false},{a:'繰越商品',d:'50000',c:'',aa:false,ad:true,ac:false},{a:'買掛金',d:'',c:'180000',aa:false,ad:false,ac:false},{a:'貸倒引当金',d:'',c:'6000',aa:true,ad:false,ac:true},{a:'資本金',d:'',c:'230000',aa:false,ad:false,ac:false},{a:'売上',d:'',c:'900000',aa:false,ad:false,ac:false},{a:'仕入',d:'840000',c:'',aa:false,ad:true,ac:false},{a:'貸倒引当金繰入',d:'6000',c:'',aa:true,ad:true,ac:false}]}})
+]}]});
+let D={exam:{n:'',d:''},theme:'dark',vids:[],ses:[],run:null,tree:null,seedV:0,hs:[],ex:{},calc:[]},V='home',cur=0,msg='';
+let UI={pm:false},E=null,S=null,NM=null,MT=null,mg=false,tab='q',ri=0,sh=null,lastV='';
+const BK={watch:'home',set:'home',exam:'set',bgm:'set',bk:'set'};
+let svT=null;
+const flush=()=>{clearTimeout(svT);svT=null;DB.put('D',D).catch(()=>{msg='保存に失敗しました。空き容量を確認してください';render()})};
+const save=()=>{clearTimeout(svT);svT=setTimeout(flush,250)};
+addEventListener('visibilitychange',()=>{if(document.hidden&&svT)flush()});addEventListener('pagehide',()=>{if(svT)flush()});
+async function boot(){let sv=null;try{sv=await DB.get('D')}catch(e){}
+if(!sv){try{sv=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}}
+D={...D,...(sv||{})};if(!D.tree)D.tree=[];if(D.seedV!==2){D.tree.push(sample());D.seedV=2}D.hs=D.hs||[];D.ex=D.ex||{};D.calc=D.calc||[];
+if(!sv)flush();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+theme();render();setInterval(tick,1000)}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f=s=>p(s/3600|0)+':'+p(s/60%60|0)+':'+p(Math.floor(s)%60),mm=s=>p(s/60|0)+':'+p(Math.floor(s)%60);
+const hm=t=>{const d=new Date(t);return p(d.getHours())+':'+p(d.getMinutes())};
+const dayKey=t=>{const d=new Date(t-144e5);return d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate()};
+const elapsed=()=>{const r=D.run;return r.acc+(r.mode=='run'?(Date.now()-r.t0)/1e3:0)};
+const secOf=k=>D.ses.filter(s=>dayKey(s.s)==k).reduce((a,s)=>a+s.sec,0)+(D.run&&dayKey(D.run.st)==k?elapsed():0);
+const today=()=>secOf(dayKey(Date.now()));
+const days=()=>{if(!D.exam.d)return null;const n=new Date();return Math.ceil((new Date(D.exam.d+'T00:00:00')-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
+function theme(){const dk=D.theme=='dark'||(D.theme=='device'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dk?'dark':'light'}
+/* ---- 汎用 ---- */
+const ACC='現金,当座預金,普通預金,受取手形,売掛金,有価証券,商品,繰越商品,貸付金,前払金,前払費用,未収収益,仮払金,建物,備品,車両運搬具,土地,ソフトウェア,支払手形,買掛金,借入金,未払金,未払費用,前受金,前受収益,預り金,仮受金,貸倒引当金,減価償却累計額,資本金,繰越利益剰余金,売上,受取利息,受取配当金,有価証券利息,仕入,売上原価,給料,広告宣伝費,支払家賃,支払利息,租税公課,減価償却費,貸倒引当金繰入,貸倒損失,棚卸減耗損,商品評価損,支払保険料,雑費,雑益,雑損'.split(',');
+$('#acc').innerHTML=ACC.map(a=>`<option value="${a}">`).join('');
+const AG=[['資産','現金,当座預金,普通預金,受取手形,売掛金,有価証券,商品,繰越商品,貸付金,前払金,前払費用,未収収益,仮払金,建物,備品,車両運搬具,土地,ソフトウェア'],['負債','支払手形,買掛金,借入金,未払金,未払費用,前受金,前受収益,預り金,仮受金'],['評価勘定','貸倒引当金,減価償却累計額'],['純資産','資本金,繰越利益剰余金'],['収益','売上,受取利息,受取配当金,有価証券利息,雑益'],['費用','仕入,売上原価,給料,広告宣伝費,支払家賃,支払利息,租税公課,減価償却費,貸倒引当金繰入,貸倒損失,棚卸減耗損,商品評価損,支払保険料,雑費,雑損']];let AP='',AF='すべて',CA=null;
+const R={get D(){return D},get E(){return E},get S(){return S},get NM(){return NM},get UI(){return UI}};
+const res=a=>a.reduce((o,k)=>o[k],R),getP=q=>res(q.split('.')),setP=(q,v)=>{const a=q.split('.'),k=a.pop();res(a)[k]=v};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const reid=o=>{if(o.id)o.id=uid();(o.us||[]).forEach(reid);(o.qs||[]).forEach(reid)};
+const num=v=>Number(String(v??'').replace(/[,，円\s]/g,''))||0;
+const fm=v=>{if(v===''||v==null)return '';const n=Number(String(v).replace(/,/g,''));return isNaN(n)?esc(v):n.toLocaleString('en-US')};
+const allQ=()=>D.tree.flatMap(m=>m.us.flatMap(u=>u.qs.map(q=>({m,u,q}))));
+const fq=id=>allQ().find(x=>x.q.id==id);
+const nq=m=>m.us.reduce((a,u)=>a+u.qs.length,0);
+function loc(k,id){for(const m of D.tree){if(k=='m'&&m.id==id)return{a:D.tree,i:D.tree.indexOf(m),o:m};for(const u of m.us){if(k=='u'&&u.id==id)return{a:m.us,i:m.us.indexOf(u),o:u,m};for(const q of u.qs)if(k=='q'&&q.id==id)return{a:u.qs,i:u.qs.indexOf(q),o:q,u,m}}}}
+const lastOf=id=>{const h=D.hs.filter(x=>x.q==id);return h.length?h[h.length-1]:null};
+const H=(t,r='')=>`<div style="display:flex;align-items:center;gap:8px;margin:0 0 16px -12px"><button data-a="back" class="ic" aria-label="戻る">‹</button><h1 style="margin:0;font-size:22px;flex:1">${t}</h1>${r}</div>`;
+const P=(q,v,o={})=>o.ac?`<button data-a="acc" data-i="${q}" class="ib" style="${o.s||''}">${v?esc(v):`<span class="g" style="font-size:16px">${o.ph||'勘定科目'}</span>`}</button>`:`<input data-p="${q}" value="${esc(v)}"${o.ph?` placeholder="${o.ph}"`:''}${o.ac?' list="acc"':''}${o.n?' inputmode="decimal"':''}${o.rr?' data-rr="1"':''}${o.s?` style="${o.s}"`:''}>`;
+const lab=(t,m)=>`<div class="g" style="margin:${m||'18px 0 6px'}">${t}</div>`;
+const seg=(path,cur,items)=>`<div class="sg">${items.map(([v,t])=>`<button data-a="sv" data-i="${path}" data-j="${v}" class="${cur==v?'on':''}">${t}</button>`).join('')}</div>`;
+const tgl=(path,on,label)=>`<button data-a="tg" data-i="${path}" style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin-top:8px"><span>${label}</span><span class="tg ${on?'on':''}"><i></i></span></button>`;
+const sumOf=(rows,k)=>rows.reduce((a,r)=>a+num(r[k]),0);
+/* ---- ホーム・ストップウォッチ・設定(従来) ---- */
+function graph(){const a=[];for(let i=6;i>=0;i--){const t=Date.now()-i*864e5,d=new Date(t-144e5);a.push({l:(d.getMonth()+1)+'/'+d.getDate(),w:'日月火水木金土'[d.getDay()],h:secOf(dayKey(t))/3600})}
+const m=Math.max(1,Math.ceil(Math.max(...a.map(x=>x.h)))),X=i=>36+i*47.6,Y=h=>190-h/m*170;
+return `<svg viewBox="0 0 342 236" width="100%" fill="var(--gr)" font-size="11" role="img" aria-label="直近7日間の学習時間">`+[0,m/2,m].map(v=>`<line x1="26" y1="${Y(v)}" x2="338" y2="${Y(v)}" stroke="var(--ln)"/><text x="0" y="${Y(v)+4}">${+v.toFixed(1)}h</text>`).join('')+`<polyline fill="none" stroke="var(--bl)" stroke-width="2.5" points="${a.map((x,i)=>X(i)+','+Y(x.h)).join(' ')}"/>`+a.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.h)}" r="4" fill="var(--bl)"/><text x="${X(i)}" y="212" text-anchor="middle">${x.l}</text><text x="${X(i)}" y="228" text-anchor="middle">(${x.w})</text>`).join('')+'</svg>'}
+const home=()=>{const d=days(),ids=new Set(allQ().map(x=>x.q.id)),an=new Set(D.hs.filter(h=>ids.has(h.q)).map(h=>h.q)).size;return `<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:28px">ホーム</h1><button data-a="set" class="ic" aria-label="設定"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M10.3 2h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.3.5v3.4l-2.3.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.3-.5v-3.4l2.3-.5.7-1.7-1.6-2.3 2.4-2.4 2.3 1.6 1.7-.7z" stroke-linejoin="round"/></svg></button></div>
+<div class="top"><div style="display:flex;gap:36px;align-items:flex-end;flex-wrap:wrap"><div>${d!=null&&d>=0?`<div class="g">${esc(D.exam.n)||'試験'}</div><div style="font-size:18px;white-space:nowrap">あと<span class="n big">${d}</span>日</div>`:'<button data-a="exam" class="g" style="text-decoration:underline">試験日を設定する</button>'}</div><div><div class="g">解答数 / 問題数</div><div class="n" style="font-size:36px;line-height:1.2">${an}<span class="g" style="font-size:22px"> / ${ids.size}</span></div></div></div>
+<div><div class="g">今日の学習時間</div><div id="td" class="n big">${f(today())}</div><button data-a="start" class="bt pr" style="width:160px;height:44px;border-radius:22px;font-size:15px;margin-top:8px">${D.run?'計測画面へ':'計測する'}</button></div></div>
+<h2>学習履歴</h2>${graph()}`};
+const hist=s=>s.length?`<div style="margin-top:24px"><div class="g">今日のストップウォッチ履歴</div>${s.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:4px"><span>${hm(x.s)} – ${hm(x.e)}</span><span class="n">${f(x.sec)}</span></div>`).join('')}</div>`:'';
+const bgm=()=>`<div style="margin-top:24px"><div class="g">BGM</div>${D.vids.length?`<div style="display:flex;gap:12px;margin-top:8px"><div style="width:200px;height:200px;flex:none;border-radius:12px;background:var(--sf);overflow:hidden"><iframe src="https://www.youtube.com/embed/${D.vids[cur]?D.vids[cur].id:''}" width="200" height="200" style="border:0" allow="autoplay;encrypted-media" title="BGM"></iframe></div><div style="flex:1;height:200px;overflow-y:auto">${D.vids.map((v,i)=>`<button data-a="pick" data-i="${i}" class="vr ${i==cur?'bl':''}">${i==cur?'▶ ':''}${esc(v.name)}</button>`).join('')}</div></div>`:'<button data-a="bgm" class="g" style="text-decoration:underline;margin-top:8px">動画を登録する</button>'}</div>`;
+const watch=()=>{const r=D.run,b=r.mode=='break',st=b?['休憩中','gn']:['計測中','bl'];
+return H('ストップウォッチ')+`<div style="text-align:center;margin-top:20px"><div class="${st[1]}" style="font-size:14px">● ${st[0]}</div><div id="tm" class="n" style="font-size:84px;line-height:1;margin-top:12px"></div></div>
+<div class="bar" style="margin-top:32px"><i style="background:var(${b?'--gn':'--bl'})"></i></div>
+<div style="margin-top:32px;display:grid;gap:12px"><button data-a="${b?'resume':'brk'}" class="bt pr">${b?'再開':'休憩'}</button>${b?'':'<button data-a="end" class="bt">終了して記録</button>'}</div>
+${b?`<div style="text-align:center;margin-top:24px"><div class="g">今日の学習時間</div><div id="td" class="n" style="font-size:32px">${f(today())}</div></div>`:hist(D.ses.filter(s=>!s.q&&dayKey(s.s)==dayKey(Date.now())).slice(-2))}${bgm()}`};
+const lnk=(a,t,d,v)=>`<button data-a="${a}" class="row"><div style="flex:1"><div style="font-size:17px">${t}</div><div class="g">${d}</div></div><span class="g" style="font-size:14px">${v||''}</span>›</button>`;
+const set=()=>H('設定')+lnk('exam','試験の登録','試験名と試験日を設定',esc(D.exam.n))+lnk('theme','外観','タップで切り替え',{dark:'ダーク',light:'ライト',device:'デバイス設定'}[D.theme])+lnk('bgm','動画BGM登録','勉強中に流す動画を登録・編集',D.vids.length+'本')+lnk('bk','バックアップ・復元','データの書き出しと読み込み')+`<div class="g" style="margin-top:24px;text-align:center;font-size:12px">バージョン ${VER}</div>`;
+const exam=()=>H('試験の登録')+`<div class="g">試験名</div>${P('D.exam.n',D.exam.n,{ph:'税理士試験'})}<div class="g" style="margin-top:20px">試験日</div><input type="date" data-p="D.exam.d" value="${D.exam.d}">`;
+const bgmv=()=>H('動画BGM')+`<div class="g">登録済み（${D.vids.length}本）。名前は自由に書き換えられます</div>`+D.vids.map((v,i)=>`<div class="row"><input data-p="D.vids.${i}.name" value="${esc(v.name)}" aria-label="動画の名前" style="flex:1"><button data-a="up" data-i="${i}" class="ic" aria-label="上へ">↑</button><button data-a="del" data-i="${i}" class="ic" aria-label="削除">×</button></div>`).join('')+`<div class="g" style="margin-top:28px">動画を追加</div><div style="display:flex;gap:12px;margin-top:8px"><input id="url" placeholder="YouTubeのURLを貼り付け"><button data-a="add" class="bt pr" style="width:90px;flex:none;height:44px">追加</button></div><div id="msg" class="g" style="margin-top:8px">${msg}</div>`;
+const bk=()=>H('バックアップ・復元')+`<div class="g">下の文字列を保存しておくと、別の端末に貼り付けて復元できます</div><textarea id="bk" rows="10" style="margin-top:8px">${esc(JSON.stringify({exam:D.exam,theme:D.theme,vids:D.vids,ses:D.ses,tree:D.tree,hs:D.hs,calc:D.calc}))}</textarea><button data-a="imp" class="bt pr" style="margin-top:16px">この内容を読み込む</button><div id="msg" class="g" style="margin-top:8px">${msg}</div>`;
+const nav=()=>`<nav class="nav">${[['home','ホーム','M3 11l9-8 9 8v10H3z'],['list','問題一覧','M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1']].map(x=>`<button data-a="${x[0]}" class="${V==x[0]?'on':''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="${x[2]}"/></svg>${x[1]}</button>`).join('')}</nav>`;
+/* ---- 問題一覧 ---- */
+const dots=b=>b?`<button data-a="menu" data-i="${b[0]}" data-j="${b[1]}" class="ic" aria-label="操作メニュー" style="font-size:22px;color:var(--gr)">⋯</button>`:'';
+function list(){let h=`<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:28px">問題一覧</h1><button data-a="mg" class="bl" style="height:44px;padding:0 4px;font-size:16px">${mg?'完了':'管理'}</button></div><div style="margin-top:12px">`;
+const hd=(id,pad,t,c,k)=>`<div class="row" style="padding-left:${pad}px"><button data-a="tgl" data-i="${id}" style="flex:1;display:flex;align-items:center;gap:10px;min-height:64px;text-align:left"><span class="g" style="width:14px">${D.ex[id]?'›':'⌄'}</span><span style="flex:1;font-size:17px">${esc(t)}</span><span class="g" style="font-size:14px">${c}問</span></button>${mg?dots([k,id]):''}</div>`;
+D.tree.forEach(m=>{h+=hd(m.id,0,m.n,nq(m),'m');if(D.ex[m.id])return;
+m.us.forEach(u=>{h+=hd(u.id,16,u.n,u.qs.length,'u');if(D.ex[u.id])return;
+u.qs.forEach(q=>{const l=lastOf(q.id);h+=`<div class="row" style="padding-left:44px"><button data-a="${mg?'menu':'solve'}" data-i="${mg?'q':q.id}" data-j="${q.id}" style="flex:1;min-height:56px;text-align:left;display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(q.n)}</span>${l?`<span class="${l.ok?'gn':'g'}" style="font-size:14px">${l.ok?'✓ 正解':'× 不正解'}</span>`:''}</button>${mg?dots(['q',q.id]):''}</div>`});
+if(mg)h+=`<button data-a="qnew" data-i="${u.id}" class="lk" style="margin:6px 0 6px 44px">＋ 問題を追加</button><br>`});
+if(mg)h+=`<button data-a="newu" data-i="${m.id}" class="lk" style="margin:6px 0 6px 16px">＋ 単元を追加</button><br>`});
+if(mg)h+=`<button data-a="newm" class="lk" style="margin-top:8px">＋ 教材を追加</button>`;
+if(!D.tree.length)h+='<div class="g">教材がありません。「管理」から追加できます</div>';
+return h+'</div>'}
+/* ---- 資料の表示(共通) ---- */
+const MN={text:'文章',trial:'試算表',t:'T字表',table:'表'},MF={text:'文章',trial:'決算整理前残高試算表',t:'T字表',table:'表'};
+function matHtml(m){const t=`<div class="g" style="margin:20px 0 6px">${MF[m.t]}</div>`;
+if(m.t=='text')return t+`<div style="white-space:pre-wrap;line-height:1.7;font-size:15px">${esc(m.x)}</div>`;
+if(m.t=='trial'){const c2=(a,d,c,s)=>`<div style="padding:5px 0;border-bottom:1px solid var(--ln)${s||''}"><div>${a}</div><div style="display:flex;gap:6px;margin-top:2px"><div class="n" style="flex:1;min-height:20px;text-align:right">${d}</div><div class="n" style="flex:1;min-height:20px;text-align:right">${c}</div></div></div>`;
+return t+`<div style="font-size:14px"><div class="g" style="padding:2px 0 6px;font-size:12px">勘定科目<div style="display:flex;gap:6px;margin-top:2px"><span style="flex:1;text-align:right">借方</span><span style="flex:1;text-align:right">貸方</span></div></div>${m.rows.map(r=>c2(esc(r.a),fm(r.d),fm(r.c))).join('')}${m.sum?c2('合計',fm(sumOf(m.rows,'d')),fm(sumOf(m.rows,'c'))):''}</div>`}
+if(m.t=='t'){const sd=(rs)=>rs.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--ln)"><div style="overflow-wrap:anywhere">${esc(r.a)}</div><div class="n" style="text-align:right;margin-top:2px">${fm(r.v)}</div></div>`).join('')+(m.sum?`<div style="padding:5px 0"><div class="g">合計</div><div class="n" style="text-align:right">${fm(sumOf(rs,'v'))}</div></div>`:'');
+return t+`<div style="text-align:center;font-weight:700;margin-bottom:6px">${esc(m.a)}</div><div style="display:flex;border-top:2px solid var(--tx)"><div style="flex:1;padding-right:8px;border-right:2px solid var(--tx);font-size:14px"><div class="g" style="padding:4px 0">借方</div>${sd(m.d)}</div><div style="flex:1;padding-left:8px;font-size:14px"><div class="g" style="padding:4px 0">貸方</div>${sd(m.c)}</div></div>`}
+fit(m);return t+`<table class="mt">${m.cells.slice(0,m.nr).map((r,i)=>`<tr>${r.slice(0,m.nc).map(c=>i==0&&m.hd?`<th style="color:var(--tx);font-weight:700;text-align:left">${esc(c)}</th>`:`<td style="text-align:left">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`}
+function fit(m){while(m.cells.length<m.nr)m.cells.push([]);m.cells.forEach(r=>{while(r.length<m.nc)r.push('')})}
+const newMat=t=>({text:{t:'text',x:''},trial:{t:'trial',rows:[{a:'',d:'',c:''}],sum:true},t:{t:'t',a:'',d:[{a:'',v:''}],c:[{a:'',v:''}],sum:false},table:{t:'table',nc:3,nr:3,hd:true,cells:[]}})[t];
+/* ---- 問題の追加・編集 ---- */
+const aRow=(path,i,r,k)=>`<div class="ar" style="align-items:flex-start"><span class="mv" style="margin-top:11px"><button data-a="aup" data-i="${path}" data-j="${i}" aria-label="上へ">▲</button><button data-a="adn" data-i="${path}" data-j="${i}" aria-label="下へ">▼</button></span>${k=='trial'?`<div style="flex:1;min-width:0;display:grid;gap:4px">${P(path+'.'+i+'.a',r.a,{ac:1,ph:'勘定科目'})}<div style="display:flex;gap:6px">${P(path+'.'+i+'.d',r.d,{n:1,rr:1,ph:'借方',s:'flex:1;text-align:right'})}${P(path+'.'+i+'.c',r.c,{n:1,rr:1,ph:'貸方',s:'flex:1;text-align:right'})}</div></div>`:`${P(path+'.'+i+'.a',r.a,{ac:1,ph:'勘定科目',s:'flex:6'})}${P(path+'.'+i+'.v',r.v,{n:1,rr:1,ph:'金額',s:'flex:4;text-align:right'})}`}<button data-a="adel" data-i="${path}" data-j="${i}" aria-label="行を削除" style="width:28px;height:44px;color:var(--gr);font-size:20px">×</button></div>`;
+const avRow=(path,i,r,lbl)=>`<div class="ar">${lbl!==undefined?`<div class="g" style="width:32px">${lbl}</div>`:''}${P(path+'.'+i+'.a',r.a,{ac:1,ph:'勘定科目',s:'flex:6'})}${P(path+'.'+i+'.v',r.v,{n:1,ph:'金額',s:'flex:4;text-align:right'})}</div>`;
+const trCell=(i,r,k,ph)=>{const key='a'+k,on=r[key],st=`${k=='a'?'':'flex:1;text-align:right;'}${on?'outline:2px solid var(--bl);outline-offset:-2px;':''}`;
+if(UI.pm)return `<button data-a="cell" data-i="${i}" data-j="${key}" aria-label="解答欄の切り替え" style="${k=='a'?'width:100%;':''}${st}height:44px;border-radius:12px;background:var(--sf);padding:0 10px;font-size:16px;overflow:hidden;white-space:nowrap;text-align:${k=='a'?'left':'right'}">${esc(k=='a'?r.a:fm(r[k]))||'<span class="g">'+ph+'</span>'}</button>`;
+return P('E.q.ans.tr.rows.'+i+'.'+k,r[k],{ac:k=='a',n:k!='a',ph,s:st+'height:44px;padding:0 10px;font-size:16px'})};
+
+
+const trEdit=a=>{const t=a.tr;return `<div style="display:flex;justify-content:space-between;align-items:center"><button data-a="trimp" class="lk">資料の試算表から科目を取り込む</button></div>`+tgl('UI.pm',UI.pm,'解答欄を選ぶ')+`<div class="g" style="margin:8px 0 10px">${UI.pm?'青枠のマスが、演習で空欄になります。もう一度タップで解除できます':'「解答欄を選ぶ」をオンにすると、マスごとに解答欄を指定できます'}</div>
+<div class="g" style="padding:0 36px 6px">勘定科目<div style="display:flex;gap:6px;margin-top:2px"><span style="flex:1;text-align:right;padding-right:10px">借方</span><span style="flex:1;text-align:right;padding-right:10px">貸方</span></div></div>`+t.rows.map((r,i)=>`<div class="ar" style="align-items:flex-start"><span class="mv" style="margin-top:11px"><button data-a="aup" data-i="E.q.ans.tr.rows" data-j="${i}" aria-label="上へ">▲</button><button data-a="adn" data-i="E.q.ans.tr.rows" data-j="${i}" aria-label="下へ">▼</button></span><div style="flex:1;min-width:0;display:grid;gap:4px">${trCell(i,r,'a','勘定科目')}<div style="display:flex;gap:6px">${trCell(i,r,'d','借方')}${trCell(i,r,'c','貸方')}</div></div><button data-a="adel" data-i="E.q.ans.tr.rows" data-j="${i}" aria-label="行を削除" style="width:28px;height:44px;color:var(--gr);font-size:20px">×</button></div>`).join('')+`<button data-a="aadd" data-i="E.q.ans.tr.rows" class="lk">＋ 行を追加</button>`+tgl('E.q.ans.tr.sum',t.sum,'合計行を表示')+(t.sum?`<div style="margin-top:8px;padding:0 36px 0 36px"><div class="g">合計</div><div style="display:flex;gap:6px"><span class="n" style="flex:1;text-align:right;padding-right:10px">${fm(sumOf(t.rows,'d'))}</span><span class="n" style="flex:1;text-align:right;padding-right:10px">${fm(sumOf(t.rows,'c'))}</span></div></div>`:'')};
+function edit(){const q=E.q,units=allQ().length||1;q.ans.tr=q.ans.tr||{rows:[{a:'',d:'',c:''}],sum:false};
+const us=D.tree.flatMap(m=>m.us.map(u=>[u.id,m.n+' ＞ '+u.n]));
+let b=H(E.isNew?'問題を追加':'問題を編集',`<button data-a="esave" class="bl" style="height:44px;padding:0 4px;font-weight:700">保存</button>`)+`<div class="tabs"><button data-a="etab" data-i="q" class="${tab=='q'?'on':''}">問題</button><button data-a="etab" data-i="a" class="${tab=='a'?'on':''}">解答</button></div>`;
+if(tab=='q'){b+=lab('所属','14px 0 6px')+`<select data-p="E.uid">${us.map(([id,t])=>`<option value="${id}"${id==E.uid?' selected':''}>${esc(t)}</option>`).join('')}</select>`
++lab('問題名')+P('E.q.n',q.n,{ph:'例: II-1 原価率(1)'})+`<div style="height:12px"></div>`+`<div style="display:flex;gap:8px;align-items:center"><div style="flex:1">${seg('E.q.lv',q.lv,[['基本','基本'],['応用','応用']])}</div><div style="display:flex;align-items:center;gap:6px;background:var(--sf);border-radius:12px;height:42px;padding:0 10px;flex:none"><span class="g">目安</span><input data-p="E.q.tg" value="${esc(q.tg)}" inputmode="numeric" placeholder="未設定" style="width:64px;height:32px;padding:0 6px;text-align:right;background:var(--bg);border-radius:8px"><span class="g">分</span></div></div>`
++`<div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px"><span class="g">問題文</span><button data-a="paste" class="lk" style="padding:0">貼り付けて取り込む</button></div><textarea data-p="E.q.tx" rows="5" placeholder="問題文を入力">${esc(q.tx)}</textarea>`
++lab(`資料（${q.mats.length}）`,'22px 0 4px')+q.mats.map((m,i)=>`<div class="row" style="min-height:56px"><button data-a="mopen" data-i="${i}" style="flex:1;display:flex;align-items:center;min-height:56px;text-align:left"><span style="flex:1;font-size:16px">${MN[m.t]}</span><span class="g">›</span></button><span class="mv" style="width:32px"><button data-a="aup" data-i="E.q.mats" data-j="${i}" aria-label="上へ">▲</button><button data-a="adn" data-i="E.q.mats" data-j="${i}" aria-label="下へ">▼</button></span></div>`).join('')
++`<button data-a="shw" data-i="pick" class="lk" style="margin-top:8px">＋ 資料を追加</button>`}
+else{const a=q.ans;
+b+=`<div style="text-align:right;margin:8px 0"><button data-a="shw" data-i="view" style="height:36px;padding:0 14px;border:1px solid var(--ln);border-radius:18px;color:var(--bl);font-size:13px">問題を見る</button></div>`+lab('解答形式','0 0 6px')+seg('E.q.ans.t',a.t,[['choice','選択'],['journal','仕訳'],['number','数値'],['t','T字表'],['trial','試算表']])+'<div style="height:16px"></div>';
+if(a.t=='choice')b+=seg('E.q.ans.multi',a.multi,[[false,'単一選択'],[true,'複数選択']])+lab('選択肢（正しいものをタップ）','14px 0 8px')+a.opts.map((o,i)=>`<div class="ar"><button data-a="ck" data-i="${i}" aria-label="正解にする" style="width:30px;height:30px;flex:none;border-radius:${a.multi?'8':'15'}px;${o.ok?'background:var(--bl);color:var(--onb)':'border:2px solid var(--gr)'};font-weight:700">${o.ok?'✓':''}</button>${P('E.q.ans.opts.'+i+'.x',o.x,{ph:'選択肢'+(i+1)})}<button data-a="adel" data-i="E.q.ans.opts" data-j="${i}" aria-label="削除" style="width:28px;color:var(--gr);font-size:20px">×</button></div>`).join('')+`<button data-a="aadd" data-i="E.q.ans.opts" class="lk" style="margin-left:38px">＋ 選択肢を追加</button>`;
+if(a.t=='journal')b+=lab('解答（借方・貸方の順番違いも正解になります）','0 0 8px')+a.j.d.map((r,i)=>avRow('E.q.ans.j.d',i,r,i?'':'借方')).join('')+a.j.c.map((r,i)=>avRow('E.q.ans.j.c',i,r,i?'':'貸方')).join('')+`<div style="display:flex;gap:20px;padding-left:40px"><button data-a="aadd" data-i="E.q.ans.j.d" class="lk">＋ 借方を追加</button><button data-a="aadd" data-i="E.q.ans.j.c" class="lk">＋ 貸方を追加</button></div>`;
+if(a.t=='number')b+=lab('解答（数値）','0 0 8px')+`<div style="display:flex;gap:8px;align-items:center">${P('E.q.ans.num',a.num,{n:1,ph:'44550',s:'text-align:right;flex:3'})}<span style="flex:1">円</span></div><div class="g" style="margin-top:10px">数字を直接入れてください</div>`;
+if(a.t=='trial')b+=trEdit(a);
+if(a.t=='t')b+=lab('勘定科目','0 0 8px')+P('E.q.ans.ta',a.ta,{ac:1,ph:'仕入'})+lab('借方','16px 0 8px')+a.td.map((r,i)=>avRow('E.q.ans.td',i,r)).join('')+`<button data-a="aadd" data-i="E.q.ans.td" class="lk">＋ 行を追加</button>`+lab('貸方','12px 0 8px')+a.tc.map((r,i)=>avRow('E.q.ans.tc',i,r)).join('')+`<button data-a="aadd" data-i="E.q.ans.tc" class="lk">＋ 行を追加</button>`}
+return b+`<div class="g" style="color:var(--bl);margin-top:12px">${msg}</div><div class="bb"><button data-a="prev" class="bt">プレビュー</button><button data-a="esave" class="bt pr">保存</button></div>`}
+function resv(){const m=E.q.mats[ri],b=`E.q.mats.${ri}`;let h=H('資料を編集：'+MN[m.t],'<button data-a="back" class="bl" style="height:44px;padding:0 4px;font-weight:700">完了</button>');
+if(m.t=='text')h+=lab('本文','0 0 6px')+`<textarea data-p="${b}.x" rows="9">${esc(m.x)}</textarea><div class="g" style="margin-top:8px">改行して、(1)(2)のように書けます</div>`;
+if(m.t=='trial')h+=`<div class="g" style="padding:0 36px 6px">勘定科目<div style="display:flex;gap:6px;margin-top:2px"><span style="flex:1;text-align:right;padding-right:12px">借方</span><span style="flex:1;text-align:right;padding-right:12px">貸方</span></div></div>`+m.rows.map((r,i)=>aRow(b+'.rows',i,r,'trial')).join('')+`<button data-a="aadd" data-i="${b}.rows" class="lk">＋ 行を追加</button>`+tgl(b+'.sum',m.sum,'合計行を表示')+(m.sum?`<div style="margin-top:8px;padding:0 36px"><div class="g">合計</div><div style="display:flex;gap:6px"><span class="n" data-sum="${b}.rows|d" style="flex:1;text-align:right;padding-right:12px">${fm(sumOf(m.rows,'d'))}</span><span class="n" data-sum="${b}.rows|c" style="flex:1;text-align:right;padding-right:12px">${fm(sumOf(m.rows,'c'))}</span></div></div>`:'');
+if(m.t=='t')h+=lab('勘定科目','0 0 6px')+P(b+'.a',m.a,{ac:1,ph:'仕入'})+lab('借方','16px 0 8px')+m.d.map((r,i)=>aRow(b+'.d',i,r,'t')).join('')+`<button data-a="aadd" data-i="${b}.d" class="lk">＋ 行を追加</button>`+lab('貸方','12px 0 8px')+m.c.map((r,i)=>aRow(b+'.c',i,r,'t')).join('')+`<button data-a="aadd" data-i="${b}.c" class="lk">＋ 行を追加</button>`+tgl(b+'.sum',m.sum,'合計行を表示');
+if(m.t=='table'){fit(m);const st=(l,k)=>`<div style="display:flex;justify-content:space-between;align-items:center;min-height:52px"><span>${l}</span><span style="display:flex;align-items:center;gap:12px"><button data-a="tbs" data-i="${k}" data-j="-1" class="ic" style="width:40px">−</button><span class="n" style="min-width:20px;text-align:center">${m[k]}</span><button data-a="tbs" data-i="${k}" data-j="1" class="ic" style="width:40px">＋</button></span></div>`;
+h+=st('列の数','nc')+st('行の数','nr')+tgl(b+'.hd',m.hd,'1行目を見出しにする')+`<div style="margin-top:16px">`+m.cells.slice(0,m.nr).map((r,ri2)=>`<div class="ar">${r.slice(0,m.nc).map((c,ci)=>P(`${b}.cells.${ri2}.${ci}`,c,{s:'flex:1'+(ri2==0&&m.hd?';font-weight:700':'')})).join('')}</div>`).join('')+`</div>`}
+return h+`<button data-a="mrm" class="bt" style="margin-top:28px;color:#f87171">この資料を削除</button>`}
+/* ---- 演習 ---- */
+const rows=n=>Array.from({length:Math.max(1,n)},()=>({a:'',v:''}));
+const mkS=(q,pv)=>(q.ans.tr=q.ans.tr||{rows:[{a:'',d:'',c:''}],sum:false},{q,pv,tr:q.ans.tr.rows.map(()=>({a:'',d:'',c:''})),sel:[],j:{d:rows(q.ans.j.d.length),c:rows(q.ans.j.c.length)},num:'',td:rows(q.ans.td.length),tc:rows(q.ans.tc.length),done:false,ok:null,st:Date.now()});
+const side=r=>r.filter(x=>x.a&&num(x.v)).map(x=>x.a.trim()+'|'+num(x.v)).sort().join(',');
+function judge(){const a=S.q.ans;if(a.t=='choice'){const c=a.opts.map((o,i)=>o.ok?i:-1).filter(i=>i>=0).join(),s=[...S.sel].sort().join();return c==s}
+if(a.t=='journal')return side(S.j.d)==side(a.j.d)&&side(S.j.c)==side(a.j.c);
+if(a.t=='number')return S.num!==''&&num(S.num)==num(a.num);
+if(a.t=='trial')return a.tr.rows.every((r,i)=>(!r.aa||S.tr[i].a.trim()==r.a.trim())&&(!r.ad||num(S.tr[i].d)==num(r.d))&&(!r.ac||num(S.tr[i].c)==num(r.c)));
+return side(S.td)==side(a.td)&&side(S.tc)==side(a.tc)}
+
+
+
+
+
+
+const qSec=()=>S.done?S.fin:(Date.now()-S.st)/1e3;
+function recQ(){if(!S||S.pv||S.rec)return;S.rec=1;const sec=S.done?S.fin:qSec();if(sec>=1)D.ses.push({s:S.st,e:S.st+sec*1e3,sec:Math.floor(sec),q:S.q.id,qn:S.q.n})}
+/* ---- 電卓 ---- */
+const OPR=/[+−×÷]/,tok=e=>e.match(/\d+\.?\d*|\.\d+|[+−×÷]/g)||[];
+const CALCB=(path,v,o={})=>`<button data-a="calc" data-i="${path}" class="ib" style="text-align:right;${o.s||''}">${v!==''&&v!=null?fm(v):`<span class="g" style="font-size:${o.fs||16}px">${o.ph||'金額'}</span>`}</button>`;
+function cval(e){const t=tok(e);while(t.length&&OPR.test(t[t.length-1]))t.pop();if(t[0]=='−'&&t.length>1)t.splice(0,2,'-'+t[1]);if(!t.length||OPR.test(t[0]))return null;
+const ns=[parseFloat(t[0])],ps=[];for(let i=1;i<t.length;i+=2){ps.push(t[i]);ns.push(parseFloat(t[i+1]))}
+const r=[ns[0]],o=[];ps.forEach((p,i)=>{const x=ns[i+1];if(p=='×')r[r.length-1]*=x;else if(p=='÷')r[r.length-1]=x==0?NaN:r[r.length-1]/x;else{o.push(p);r.push(x)}});
+let v=r[0];o.forEach((p,i)=>{v=p=='+'?v+r[i+1]:v-r[i+1]});return Math.round(v*1e6)/1e6}
+const hasOp=e=>tok(e).slice(1).some(x=>OPR.test(x));
+const fmV=v=>Number.isFinite(v)?v.toLocaleString('en-US',{maximumFractionDigits:6}):'エラー';
+const fmN=s=>{const m=/^(\d*)(\.\d*)?$/.exec(s);if(!m)return s;return(m[1]?Number(m[1]).toLocaleString('en-US'):(m[2]?'0':''))+(m[2]||'')};
+const fmE=e=>{let s='';tok(e).forEach((x,i)=>{s+=OPR.test(x)?(i==0?x:` ${x} `):fmN(x)});return s.replace(/\s*[+−×÷]$/,m=>/^\s/.test(m)?'':m).trim()};
+function calcEq(){const C=CA;if(!hasOp(C.e))return;const v=cval(C.e);if(v==null||!Number.isFinite(v)){C.e='';C.f=false;C.err=1;return}
+C.xl=fmE(C.e);D.calc.unshift({q:S&&S.q?S.q.n:'',e:C.xl,r:fmV(v),v:String(v),t:Date.now()});D.calc.length=Math.min(D.calc.length,50);C.e=String(v).replace('-','−');C.f=true}
+function ckey(k){const C=CA;C.err=0;const t=tok(C.e),l=t.length&&!OPR.test(t[t.length-1])?t[t.length-1]:'';
+if(/^(\d|00|\.)$/.test(k)){if(C.f){C.e='';C.f=false;return ckey(k)}
+if(k=='.'){if(l.includes('.'))return;if(!l)k='0.'}else if(k=='00'&&(!l||l=='0'))return;else if(l=='0'){C.e=C.e.slice(0,-1)}
+if(l.replace('.','').length>=13)return;C.e+=k}
+else if('+−×÷'.includes(k)){C.f=false;if(!C.e){if(k=='−')C.e='−';return}if(/[+−×÷]$/.test(C.e)){if(C.e.length>1)C.e=C.e.slice(0,-1)+k;return}C.e+=k}
+else if(k=='C'){C.e='';C.f=false}
+else if(k=='⌫'){C.e=C.f?'':C.e.slice(0,-1);C.f=false}
+else if(k=='='){calcEq()}
+else if(k=='ok'){if(hasOp(C.e))calcEq();if(C.err)return;const v=C.e?cval(C.e):null;if(C.e&&v==null)return;setP(C.p,v==null?'':String(v));if(S&&S.cd)delete S.cd[C.p];sh=null}}
+function calcSheet(){const C=CA;
+const tabs=`<div style="display:flex">${[['c','電卓'],['h','履歴']].map(([k,t])=>`<button data-a="cta" data-i="${k}" style="height:44px;margin-right:18px;font-size:17px;${C.tab==k?'font-weight:700;border-bottom:2px solid var(--bl)':'color:var(--gr)'}">${t}</button>`).join('')}</div>`;
+let b;
+if(C.tab=='h'){b=D.calc.length?`<div style="flex:1;min-height:0;overflow-y:auto">${D.calc.map((h,i)=>`<button data-a="chr" data-i="${i}" style="display:flex;gap:10px;align-items:center;width:100%;padding:12px 0;border-bottom:1px solid var(--ln);text-align:left"><div class="g" style="flex:none;width:92px;font-size:12px;line-height:1.4;overflow-wrap:anywhere">${esc(h.q)}</div><div style="flex:1;min-width:0;text-align:right"><div class="g" style="font-size:13px">${esc(h.e)} ＝</div><div class="n" style="font-size:24px;font-weight:300;line-height:1.3">${h.r}</div></div></button>`).join('')}</div>`:`<div class="g" style="padding:24px 0;text-align:center">履歴はまだありません</div>`}
+else{const v=cval(C.e),big=C.err?'エラー':C.e===''?'0':(C.f||hasOp(C.e))?fmV(v):fmE(C.e),xl=C.f?(C.xl||''):hasOp(C.e)?fmE(C.e):'';
+const K=(t,k,c,sp)=>`<button data-a="ck2" data-j="${k}" class="ck ${c||''}"${sp?` style="grid-column:span ${sp}"`:''}>${t}</button>`;
+b=`<div style="text-align:right;margin:4px 0 14px;flex:none"><div class="g n" style="font-size:14px;height:20px">${esc(xl)}</div><div class="n" style="font-size:36px;font-weight:300;line-height:1.3">${big}</div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:auto">${K(7,7)}${K(8,8)}${K(9,9)}${K('÷','÷','op')}${K(4,4)}${K(5,5)}${K(6,6)}${K('×','×','op')}${K(1,1)}${K(2,2)}${K(3,3)}${K('−','−','op')}${K(0,0)}${K('00','00')}${K('.','.')}${K('＋','+','op')}${K('C','C')}${K('⌫','⌫')}${K('=','=','',2)}${K('決定','ok','ok',4)}</div>`}
+return `<div style="display:flex;flex-direction:column;height:min(500px,72vh)"><div style="display:flex;justify-content:space-between;align-items:center">${tabs}<button data-a="shx" class="bl" style="height:44px;padding:0 4px">閉じる</button></div>${b}</div>`}
+/* ---- 結果(案ア) ---- */
+const RD='#f87171',fa=v=>v?fm(v):'—';
+const mk=(ok,s)=>ok?`<span class="gn" style="margin-right:${s?4:6}px;font-size:${s?12:13}px">✓</span>`:`<span style="color:${RD};margin-right:${s?4:6}px;font-size:${s?12:13}px">×</span>`;
+function pairUp(U,Cc){const nz=x=>x.a||num(x.v),cl=x=>({a:(x.a||'').trim(),v:num(x.v)});U=U.filter(nz).map(cl);Cc=Cc.filter(nz).map(cl);
+const pu=U.map(()=>null),uc=Cc.map(()=>false);
+U.forEach((u,i)=>{const j=Cc.findIndex((c,j)=>!uc[j]&&c.a==u.a&&c.v==u.v);if(j>=0){pu[i]=j;uc[j]=true}});
+U.forEach((u,i)=>{if(pu[i]!=null)return;const j=Cc.findIndex((c,j)=>!uc[j]&&c.a==u.a);if(j>=0){pu[i]=j;uc[j]=true}});
+const ru=U.map((_,i)=>i).filter(i=>pu[i]==null),rc=Cc.map((_,j)=>j).filter(j=>!uc[j]),ps=[];
+ru.forEach(i=>rc.forEach(j=>ps.push([Math.abs(U[i].v-Cc[j].v),i,j])));ps.sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
+ps.forEach(([d,i,j])=>{if(pu[i]==null&&!uc[j]){pu[i]=j;uc[j]=true}});
+const out=U.map((u,i)=>pu[i]==null?{u,c:null,k:'extra'}:{u,c:Cc[pu[i]],k:(u.a==Cc[pu[i]].a&&u.v==Cc[pu[i]].v)?'ok':'ng'});
+Cc.forEach((c,j)=>{if(!uc[j])out.push({u:null,c,k:'miss'})});return out}
+const DASH='background:none;border:1.5px dashed var(--gr);color:var(--gn)';
+function resJ(lbl,ps){const bx=(inner,fl,st)=>`<div style="box-sizing:border-box;border-radius:12px;background:var(--sf);font-size:15px;padding:0 14px;height:44px;display:flex;align-items:center;min-width:0;flex:${fl};${fl==4?'justify-content:flex-end;':''}${st||''}">${inner}</div>`,L=`<div class="g" style="width:32px;flex:none">${lbl}</div>`;
+return ps.map(p=>{
+if(p.k=='miss')return `<div class="ar">${L}${bx('✓ '+esc(p.c.a),6,DASH)}${bx(fm(p.c.v),4,DASH)}</div>`;
+if(p.k=='extra')return `<div class="ar">${L}${bx(mk(0)+`<s>${esc(p.u.a)||'未選択'}</s>`,6,'color:'+RD)}${bx(`<s>${fa(p.u.v)}</s>`,4,'color:'+RD)}</div>`;
+const ao=p.u.a==p.c.a,vo=p.u.v==p.c.v,ok=ao&&vo;
+return `<div class="ar" style="margin-bottom:${ok?8:3}px">${L}${bx(mk(ao)+(esc(p.u.a)||'未選択'),6,ao?'':'color:'+RD)}${bx(fa(p.u.v),4,vo?'':'color:'+RD)}</div>`+(ok?'':`<div style="display:flex;gap:8px;margin-bottom:8px;font-size:14px;color:var(--gn)"><div style="width:32px;flex:none"></div><div style="flex:6;padding:0 14px;min-width:0">${ao?'':'✓ '+esc(p.c.a)}</div><div style="flex:4;padding:0 14px;text-align:right;min-width:0">${vo?'':fm(p.c.v)}</div></div>`)}).join('')}
+function resTcol(lbl,ps,left){const cell=(a,v,st)=>`<div style="box-sizing:border-box;background:var(--sf);border-radius:12px;padding:8px 10px;${st||''}"><div style="font-size:13px;overflow-wrap:anywhere">${a}</div><div class="n" style="text-align:right;font-size:14px;margin-top:2px">${v}</div></div>`;
+return `<div style="flex:1;min-width:0;padding:8px ${left?'8px 0 0':'0 0 8px'};${left?'border-right:1.5px solid var(--lt)':''}"><div class="g" style="margin-bottom:6px">${lbl}</div>`+ps.map(p=>{
+if(p.k=='miss')return `<div style="margin-bottom:8px">${cell('✓ '+esc(p.c.a),fm(p.c.v),DASH)}</div>`;
+if(p.k=='extra')return `<div style="margin-bottom:8px">${cell(mk(0,1)+`<s>${esc(p.u.a)||'未選択'}</s>`,`<s>${fa(p.u.v)}</s>`,'color:'+RD)}</div>`;
+const ok=p.k=='ok';return `<div style="margin-bottom:8px">${cell(mk(ok,1)+(esc(p.u.a)||'未選択'),fa(p.u.v),ok?'':'color:'+RD)}`+(ok?'':`<div style="padding:4px 10px 0;font-size:12px;color:var(--gn)"><div style="overflow-wrap:anywhere">✓ ${esc(p.c.a)}</div><div class="n" style="text-align:right;font-size:13px">${fm(p.c.v)}</div></div>`)+'</div>'}).join('')+'</div>'}
+function resTrial(){const t=S.q.ans.tr,rs=t.rows.map((r,i)=>[r,i]).filter(([r])=>r.aa||r.ad||r.ac);
+const ac=(r,i)=>{if(!r.aa)return `<div style="padding:0 6px">${esc(r.a)}</div>`;const u=S.tr[i].a.trim(),ok=u==r.a.trim();return `<div style="padding:0 6px;${ok?'':'color:'+RD}">${mk(ok,1)}${esc(u)||'未選択'}${ok?'':`<div style="font-size:12px;color:var(--gn)">✓ ${esc(r.a)}</div>`}</div>`};
+const am=(r,i,k)=>{const v=r[k];if(!r['a'+k])return `<div style="flex:1"></div>`.replace('<div style="flex:1">',`<div class="n" style="flex:1;min-width:0;text-align:right;padding:0 6px">${v===''||v==null?'':fm(v)}`);const u=S.tr[i][k],ok=num(u)==num(v);return `<div class="n" style="flex:1;min-width:0;text-align:right;padding:0 6px;${ok?'':'color:'+RD}">${mk(ok,1)}${fa(num(u))}${ok?'':`<div style="font-size:12px;color:var(--gn)">✓ ${fm(v)}</div>`}</div>`};
+return `<div style="font-size:14px"><div class="g" style="padding:4px 6px 6px;font-size:12px">勘定科目<div style="display:flex;gap:6px;margin-top:2px"><span style="flex:1;text-align:right">借方</span><span style="flex:1;text-align:right">貸方</span></div></div>`+rs.map(([r,i])=>`<div style="padding:5px 0;border-bottom:1px solid var(--ln)">${ac(r,i)}<div style="display:flex;gap:6px;margin-top:2px">${am(r,i,'d')}${am(r,i,'c')}</div></div>`).join('')+'</div>'}
+function resHtml(){const a=S.q.ans,ok=S.ok;let b=`<div style="display:flex;align-items:center;gap:10px;margin:2px 0 12px"><div style="width:28px;height:28px;border-radius:14px;background:${ok?'var(--gn)':RD};color:#08111f;display:flex;align-items:center;justify-content:center;font-weight:700">${ok?'✓':'×'}</div><div style="font-size:17px;font-weight:700;color:${ok?'var(--gn)':RD}">${ok?'正解':'不正解'}</div></div>`;
+if(a.t=='choice')b+=a.opts.map((o,i)=>{const on=S.sel.includes(i),r=a.multi?8:14;let bd='1px solid transparent',bx='border:2px solid var(--gr)',tx='',op='';
+if(on&&o.ok){bd='1px solid var(--gn)';bx='background:var(--gn);color:var(--onb)';tx='✓'}else if(on){bd='1px solid '+RD;bx=`background:${RD};color:var(--onb)`;tx='×'}else if(o.ok){bd='1.5px dashed var(--gn)';bx='border:2px dashed var(--gn);color:var(--gn)';tx='✓'}else op='opacity:.55;';
+return `<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px;padding:12px 14px;border-radius:12px;background:var(--sf);border:${bd};${op}"><span style="width:28px;height:28px;flex:none;border-radius:${r}px;box-sizing:border-box;${bx};display:flex;align-items:center;justify-content:center;font-weight:700">${tx}</span><span style="flex:1;line-height:1.5">${esc(o.x)||'(空欄)'}</span></div>`}).join('');
+if(a.t=='journal')b+=resJ('借方',pairUp(S.j.d,a.j.d))+'<div style="height:1px;background:var(--lt);margin:10px 0 12px"></div>'+resJ('貸方',pairUp(S.j.c,a.j.c));
+if(a.t=='number'){const u=S.num;b+=`<div style="display:flex;gap:8px"><div style="flex:3;min-width:0;box-sizing:border-box;border-radius:12px;background:var(--sf);padding:0 14px;height:44px;display:flex;align-items:center;justify-content:flex-end;${ok?'':'color:'+RD}">${mk(ok)}${u===''?'未入力':fm(u)}</div><div style="flex:1;line-height:44px">円</div></div>`+(ok?'':`<div style="display:flex;gap:8px;margin-top:4px;color:var(--gn);font-size:14px"><div style="flex:3;text-align:right;padding:0 14px">✓ ${fm(a.num)}</div><div style="flex:1"></div></div>`)}
+if(a.t=='trial')b+=resTrial();
+if(a.t=='t')b+=`<div style="text-align:center;font-weight:700;font-size:16px;padding-bottom:8px;border-bottom:1.5px solid var(--lt)">${esc(a.ta)}</div><div style="display:flex">${resTcol('借方',pairUp(S.td,a.td),1)}${resTcol('貸方',pairUp(S.tc,a.tc),0)}</div>`;
+return b}
+/* ---- 演習 ---- */
+function solve(){const q=S.q,a=q.ans,l=S.pv?null:fq(q.id);let h='',lbl='解答';
+const cr=l?`${esc(l.m.n)} ＞ ${esc(l.u.n)} ・ ${l.u.qs.findIndex(x=>x.id==q.id)+1} / ${l.u.qs.length}`:'プレビュー';
+const top=`<div style="line-height:1.7;font-size:15px;white-space:pre-wrap">${esc(q.tx)}</div>`+q.mats.map(matHtml).join('');
+const OL='outline:2px solid var(--bl);outline-offset:-2px;';
+if(S.done){h=resHtml();lbl='結果'}
+else{
+if(a.t=='choice'){lbl=a.multi?'解答':'解答（1つ選ぶ）';h=a.opts.map((o,i)=>{const on=S.sel.includes(i);return `<button data-a="pk" data-i="${i}" style="display:flex;gap:12px;align-items:center;width:100%;margin-bottom:8px;padding:12px 14px;border-radius:12px;background:var(--sf);border:1px solid ${on?'var(--bl)':'transparent'};text-align:left"><span style="width:28px;height:28px;flex:none;border-radius:${a.multi?'8':'14'}px;box-sizing:border-box;${on?'background:var(--bl);color:var(--onb)':'border:2px solid var(--gr)'};display:flex;align-items:center;justify-content:center;font-weight:700">${on?'✓':''}</span><span style="flex:1;line-height:1.5">${esc(o.x)||'(空欄)'}</span></button>`}).join('')}
+if(a.t=='journal'){const jr=(path,rs,lb)=>rs.map((r,i)=>`<div class="ar"><div class="g" style="width:32px;flex:none">${lb}</div>${P(`${path}.${i}.a`,r.a,{ac:1,ph:'勘定科目',s:'flex:6'})}${CALCB(`${path}.${i}.v`,r.v,{s:'flex:4'})}</div>`).join('');
+h=jr('S.j.d',S.j.d,'借方')+jr('S.j.c',S.j.c,'貸方')+`<div style="display:flex;gap:20px;padding-left:40px;margin-top:4px"><button data-a="aadd" data-i="S.j.d" class="lk">＋ 借方を追加</button><button data-a="aadd" data-i="S.j.c" class="lk">＋ 貸方を追加</button></div>`}
+if(a.t=='number'){lbl='解答（数値）';h=`<div style="display:flex;gap:8px;align-items:center">${CALCB('S.num',S.num,{s:'flex:3'})}<span style="flex:1">円</span></div><div class="g" style="margin-top:10px">金額の欄をタップすると、電卓が開きます</div>`}
+if(a.t=='trial'){const t=a.tr,acc=(r,i)=>r.aa?P(`S.tr.${i}.a`,S.tr[i].a,{ac:1,ph:'解答',s:OL}):`<div style="padding:0 6px;min-height:22px">${esc(r.a)}</div>`,
+amt=(r,i,k)=>r['a'+k]?CALCB(`S.tr.${i}.${k}`,S.tr[i][k],{ph:'解答',s:'flex:1;'+OL}):`<div class="n" style="flex:1;min-width:0;text-align:right;padding:0 6px;min-height:22px">${fm(r[k])}</div>`;
+h=`<div style="font-size:14px"><div class="g" style="padding:2px 6px 6px;font-size:12px">勘定科目<div style="display:flex;gap:6px;margin-top:2px"><span style="flex:1;text-align:right">借方</span><span style="flex:1;text-align:right">貸方</span></div></div>`+t.rows.map((r,i)=>`<div style="padding:5px 0;border-bottom:1px solid var(--ln)">${acc(r,i)}<div style="display:flex;gap:6px;margin-top:2px">${amt(r,i,'d')}${amt(r,i,'c')}</div></div>`).join('')+(t.sum?`<div style="padding:5px 0"><div style="padding:0 6px">合計</div><div style="display:flex;gap:6px;margin-top:2px"><div class="n" style="flex:1;text-align:right;padding:0 6px">${fm(sumOf(t.rows,'d'))}</div><div class="n" style="flex:1;text-align:right;padding:0 6px">${fm(sumOf(t.rows,'c'))}</div></div></div>`:'')+'</div>'}
+if(a.t=='t'){const col=(k,rs,lb,left)=>`<div style="flex:1;min-width:0;padding:8px ${left?'8px 0 0':'0 0 8px'};${left?'border-right:1.5px solid var(--lt)':''}"><div class="g" style="margin-bottom:6px">${lb}</div>`+rs.map((r,i)=>`<div style="display:grid;gap:4px;margin-bottom:8px">${P(`S.t${k}.${i}.a`,r.a,{ac:1,ph:'相手科目',s:'font-size:13px;height:40px;padding:0 10px'})}${CALCB(`S.t${k}.${i}.v`,r.v,{s:'height:40px;padding:0 10px;font-size:14px'})}</div>`).join('')+`<button data-a="aadd" data-i="S.t${k}" class="lk">＋ 行を追加</button></div>`;
+h=`<div style="text-align:center;font-weight:700;font-size:16px;padding-bottom:8px;border-bottom:1.5px solid var(--lt)">${esc(a.ta)}</div><div style="display:flex">${col('d',S.td,'借方',1)}${col('c',S.tc,'貸方',0)}</div>`}}
+const nx=l?(l.u.qs[l.u.qs.findIndex(x=>x.id==q.id)+1]):null;
+const bar=S.done?`<button data-a="again" class="bt">もう一度</button>${S.pv?'':`<button data-a="next" class="bt pr">${nx?'次の問題へ':'問題一覧へ'}</button>`}`:`<button data-a="chk" class="bt pr">答え合わせ</button>`;
+return `<div class="sh2"><button data-a="back" class="ic" aria-label="戻る">‹</button><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(q.n)||'問題'}</div><div class="g" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${cr}</div></div><div id="qt" class="n" style="font-size:15px;white-space:nowrap"></div></div>
+<div id="pt" class="pn" style="flex:0 1 auto;padding:4px 24px 14px">${top}</div><div class="hd2"><i></i><span class="hl">${lbl}</span></div><div id="pb" class="pn" style="flex:1 0 38%;background:var(--pn);padding:14px 24px 12px">${h}</div><div class="bq">${bar}</div>`}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---- シート ---- */
+function sheet(){let c='';const t=MT&&loc(MT.k,MT.id),nm=t?t.o.n:'';
+if(sh=='menu')c=`<div style="font-weight:700;font-size:17px;margin-bottom:8px">${esc(nm)}</div>`+[['medit','編集'],['mmove','移動・並び替え'],['mdup','複製'],['mdel','削除']].map(([a,l])=>`<button data-a="${a}" class="it" ${a=='mdel'?'style="color:#f87171"':''}>${l}</button>`).join('')+`<button data-a="shx" class="it g">キャンセル</button>`;
+if(sh=='move')c=`<div style="font-weight:700;font-size:17px;margin-bottom:8px">${esc(nm)}</div><button data-a="mu" class="it" ${t.i==0?'disabled style="opacity:.35"':''}>↑ 上へ移動</button><button data-a="md" class="it" ${t.i==t.a.length-1?'disabled style="opacity:.35"':''}>↓ 下へ移動</button><div class="g" style="margin-top:10px">同じ階層の中で順番を入れ替えます</div><button data-a="shx" class="bt pr" style="margin-top:16px">閉じる</button>`;
+if(sh=='del')c=`<div style="font-weight:700;font-size:17px">「${esc(nm)}」を削除</div><div class="g" style="margin:10px 0 20px">${MT.k=='q'?'この問題':'この中の問題すべて'}と、解答履歴も削除されます。元には戻せません。</div><div style="display:flex;gap:12px"><button data-a="shx" class="bt">キャンセル</button><button data-a="mdel2" class="bt" style="background:#b91c1c;color:#fff">削除する</button></div>`;
+if(sh=='name')c=`<div style="font-weight:700;font-size:17px;margin-bottom:12px">${{ren:'名前を変更',newm:'教材を追加',newu:'単元を追加'}[NM.mode]}</div><input data-p="NM.v" value="${esc(NM.v)}" placeholder="名前"><div style="display:flex;gap:12px;margin-top:20px"><button data-a="shx" class="bt">キャンセル</button><button data-a="nmok" class="bt pr">保存</button></div>`;
+if(sh=='pick')c=`<div style="font-weight:700;font-size:17px;margin-bottom:8px">資料の種類を選ぶ</div>`+[['text','文章','決算整理事項などを、文章で入れます'],['trial','決算整理前残高試算表','勘定科目と借方・貸方の残高を表で入れます'],['t','T字表','勘定ごとの借方・貸方を左右に並べます'],['table','表','行と列を自由に決めて入れます']].map(([k,t,d])=>`<button data-a="madd" data-i="${k}" class="it" style="padding:10px 0"><div>${t}</div><div class="g">${d}</div></button>`).join('')+`<button data-a="shx" class="it g">キャンセル</button>`;
+if(sh=='view')c=`<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:17px">問題と資料</div><button data-a="shx" class="bl" style="height:44px">閉じる</button></div><div style="line-height:1.7;font-size:15px;white-space:pre-wrap">${esc(E.q.tx)||'<span class="g">問題文はまだありません</span>'}</div>`+E.q.mats.map(matHtml).join('');
+if(sh=='acc'){const cv=getP(AP),gs=['すべて',...AG.map(g=>g[0])],ls=AG.filter(g=>AF=='すべて'||g[0]==AF).flatMap(g=>g[1].split(','));c=`<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:17px">勘定科目を選ぶ</div><button data-a="shx" class="bl" style="height:44px;padding:0 4px">閉じる</button></div><div style="display:flex;gap:8px;overflow-x:auto;margin:6px -24px 6px;padding:0 24px">${gs.map(g=>`<button data-a="afl" data-i="${g}" style="flex:none;height:34px;padding:0 14px;border-radius:17px;font-size:13px;background:${g==AF?'var(--bl)':'var(--ln)'};color:${g==AF?'var(--onb)':'inherit'}">${g}</button>`).join('')}</div><div style="height:min(440px,52vh);overflow-y:auto">${ls.map(a=>`<button data-a="accp" data-j="${a}" style="display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;border-bottom:1px solid var(--ln);font-size:15px;text-align:left;color:${a==cv?'var(--bl)':'inherit'}"><span>${a}</span><span>${a==cv?'✓':''}</span></button>`).join('')}<button data-a="accp" data-j="" class="it g" style="margin-top:6px">選択を解除</button></div>`}
+if(sh=='calc')c=calcSheet();
+if(sh=='leave')return `<div class="ov" data-a="shx"></div><div style="position:fixed;left:24px;right:24px;top:36%;background:var(--sf);border-radius:20px;padding:24px;z-index:6;max-width:520px;margin:0 auto"><div style="font-weight:700;font-size:17px">出題を終了しますか？</div><div class="g" style="margin-top:10px;font-size:14px;line-height:1.6">入力した解答は記録されません。</div><div style="display:flex;gap:12px;margin-top:24px"><button data-a="shx" class="bt" style="height:48px">続ける</button><button data-a="leave2" class="bt pr" style="height:48px">終了する</button></div></div>`;
+if(sh=='rec'){const e=Math.floor(D.run.acc);c=`<div style="font-weight:700;font-size:17px;text-align:center">${e/3600|0}時間${e/60%60|0}分${e%60}秒を記録しますか？</div><div style="display:grid;gap:12px;margin-top:20px"><button data-a="recok" class="bt pr">記録する</button><button data-a="recno" class="bt" style="color:#f87171">記録せずホームへ</button><button data-a="rcx" class="bt">キャンセル（計測を再開）</button></div>`}
+return `<div class="ov" data-a="${sh=='rec'?'rcx':'shx'}"></div><div class="sh${sh=='calc'?' cs':''}">${c}</div>`}
+/* ---- 描画 ---- */
+const VIEWS={home,watch,set,exam,bgm:bgmv,bk,list,edit,res:resv,solve};
+function render(){const y=window.scrollY,same=lastV==V+tab;const n=['home','list','edit'].includes(V);
+const sp=V=='solve'&&$('#pt')?[$('#pt').scrollTop,$('#pb').scrollTop]:null;$('#m').className=n?'nv':V=='solve'?'sv':'';$('#m').innerHTML=VIEWS[V]()+(['home','list'].includes(V)?nav():'')+(sh?sheet():'');
+if(V=='solve'&&S.ph)$('#pt').style.flex='0 0 '+S.ph+'px';if(sp&&same){$('#pt').scrollTop=sp[0];$('#pb').scrollTop=sp[1]}lastV=V+tab;if(same)window.scrollTo(0,y);else window.scrollTo(0,0);tick()}
+function tick(){if(V=='watch'&&D.run){const r=D.run,e=elapsed();let t,w,c='';
+if(r.mode=='break'){const m=600-(Date.now()-r.bs)/1e3;if(m>0){t=mm(Math.ceil(m));w=m/6}else{t='<span style="position:relative">'+mm(-m)+'<span style="position:absolute;right:100%">+</span></span>';w=0;c='gn'}}
+else{t=f(e);w=Math.max(0,100-e/15);c=e>=1500?'bl':''}
+const tm=$('#tm');tm.innerHTML=t;tm.className='n '+c;$('.bar i').style.width=w+'%'}
+if(V=='solve'&&S&&$('#qt')){const e=qSec(),g=+S.q.tg||0,o=!S.done&&g&&e>g*60;$('#qt').innerHTML=`<span style="color:${S.done?'var(--gr)':o?'#fb923c':'inherit'}">${mm(e)}</span>`+(g?`<span class="g" style="font-size:11px">/${g}:00</span>`:'')}
+if($('#td'))$('#td').textContent=f(today())}
+const push=(s,e,sec)=>{if(sec>=1)D.ses.push({s,e,sec:Math.floor(sec)})};
+function act(a,i,j){const r=D.run;msg='';
+if(a=='back'){if(V=='watch'&&r){if(r.mode=='run'){r.acc=elapsed();r.t0=0;r.mode='pause';sh='rec'}else if(r.mode=='break'){D.run=null;sh=null;V='home'}}
+else if(V=='solve'&&S&&!S.done&&!S.pv&&sh!='leave'){sh='leave'}
+else{if(V=='solve')recQ();sh=null;V=V=='solve'?(S.pv?'edit':'list'):V=='res'?'edit':V=='edit'?'list':(BK[V]||'home')}}
+else if(['home','list','set','exam','bgm','bk'].includes(a)){V=a;sh=null}
+else if(a=='start'){if(!D.run)D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};else if(D.run.mode=='pause'){D.run.t0=Date.now();D.run.mode='run'}cur=D.vids.length?Math.random()*D.vids.length|0:0;V='watch'}
+else if(a=='resume'){if(r.mode=='break')D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};else{r.t0=Date.now();r.mode='run'}}
+else if(a=='brk'){push(r.st,Date.now(),elapsed());D.run={st:Date.now(),acc:0,t0:0,mode:'break',bs:Date.now()}}
+else if(a=='end'){r.acc=elapsed();r.t0=0;r.mode='pause';sh='rec'}
+else if(a=='rcx'){r.t0=Date.now();r.mode='run';sh=null}
+else if(a=='recok'){push(r.st,Date.now(),r.acc);D.run=null;sh=null;V='home'}
+else if(a=='recno'){D.run=null;sh=null;V='home'}
+else if(a=='theme'){D.theme={dark:'light',light:'device',device:'dark'}[D.theme];theme()}
+else if(a=='pick')cur=+i;
+else if(a=='add'){const m=/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec($('#url').value);if(m)D.vids.push({id:m[1],name:'動画'+(D.vids.length+1)});else msg='URLを読み取れませんでした'}
+else if(a=='del')D.vids.splice(+i,1);
+else if(a=='up'&&+i>0)[D.vids[i-1],D.vids[i]]=[D.vids[i],D.vids[i-1]];
+else if(a=='imp'){try{const x=JSON.parse($('#bk').value);['exam','theme','vids','ses','tree','hs','calc'].forEach(k=>{if(x[k]!==undefined)D[k]=x[k]});theme();msg='読み込みました'}catch(e){msg='読み込めませんでした'}}
+/* 問題一覧 */
+else if(a=='tgl')D.ex[i]=!D.ex[i];
+else if(a=='mg')mg=!mg;
+else if(a=='shx')sh=null;
+else if(a=='acc'){AP=i;const cv=getP(i),g=AG.find(x=>x[1].split(',').includes(cv));AF=g?g[0]:'すべて';sh='acc'}
+else if(a=='accp'){setP(AP,j||'');sh=null}
+else if(a=='shw')sh=i;
+else if(a=='menu'){MT={k:i,id:j};sh='menu'}
+else if(a=='medit'){const l=loc(MT.k,MT.id);if(MT.k=='q'){E={uid:l.u.id,isNew:false,q:clone(l.o)};tab='q';V='edit';sh=null}else{NM={mode:'ren',v:l.o.n};sh='name'}}
+else if(a=='mmove')sh='move';
+else if(a=='mu'||a=='md'){const l=loc(MT.k,MT.id),k=a=='mu'?l.i-1:l.i+1;if(k>=0&&k<l.a.length)[l.a[l.i],l.a[k]]=[l.a[k],l.a[l.i]]}
+else if(a=='mdup'){const l=loc(MT.k,MT.id),c=clone(l.o);reid(c);c.n+='（コピー）';l.a.splice(l.i+1,0,c);sh=null}
+else if(a=='mdel')sh='del';
+else if(a=='mdel2'){const l=loc(MT.k,MT.id);l.a.splice(l.i,1);sh=null}
+else if(a=='newm'){NM={mode:'newm',v:''};sh='name'}
+else if(a=='newu'){NM={mode:'newu',id:i,v:''};sh='name'}
+else if(a=='nmok'){const v=NM.v.trim();if(v){if(NM.mode=='ren')loc(MT.k,MT.id).o.n=v;else if(NM.mode=='newm')D.tree.push({id:uid(),n:v,us:[]});else loc('m',NM.id).o.us.push({id:uid(),n:v,qs:[]});sh=null}}
+else if(a=='qnew'){E={uid:i,isNew:true,q:{id:uid(),n:'',lv:'基本',tx:'',mats:[],ans:blankAns()}};tab='q';V='edit'}
+/* 編集 */
+else if(a=='etab')tab=i;
+else if(a=='sv'){setP(i,j=='true'?true:j=='false'?false:j)}
+else if(a=='tg')setP(i,!getP(i));
+else if(a=='ck'){const o=E.q.ans.opts;if(E.q.ans.multi)o[i].ok=!o[i].ok;else o.forEach((x,k)=>x.ok=k==i)}
+else if(a=='aadd'){const k=i.split('.').pop();getP(i).push(k=='rows'?{a:'',d:'',c:''}:k=='opts'?{x:'',ok:false}:{a:'',v:''})}
+else if(a=='aup'||a=='adn'){const ar=getP(i),x=+j,y=a=='aup'?x-1:x+1;if(y>=0&&y<ar.length)[ar[x],ar[y]]=[ar[y],ar[x]]}
+else if(a=='adel')getP(i).splice(+j,1);
+else if(a=='madd'){E.q.mats.push(newMat(i));ri=E.q.mats.length-1;sh=null;V='res'}
+else if(a=='mopen'){ri=+i;V='res'}
+else if(a=='mrm'){E.q.mats.splice(ri,1);V='edit'}
+else if(a=='cell'){const r=E.q.ans.tr.rows[+i];r[j]=!r[j]}
+else if(a=='trimp'){const m=E.q.mats.find(x=>x.t=='trial');if(!m)msg='問題タブの資料に、試算表がありません';else{E.q.ans.tr={rows:m.rows.map(r=>({a:r.a,d:r.d,c:r.c,aa:false,ad:false,ac:false})),sum:m.sum};msg='資料の試算表から取り込みました。解答欄にするマスを選んでください';UI.pm=true}}
+else if(a=='tbs'){const m=E.q.mats[ri];m[i]=Math.min(8,Math.max(1,m[i]+ +j))}
+else if(a=='paste'){navigator.clipboard.readText().then(t=>{E.q.tx=t;render()}).catch(()=>{msg='貼り付けできませんでした。問題文の欄に直接貼り付けてください';render()});return}
+else if(a=='esave'){if(!E.q.n.trim()){msg='問題名を入力してください';tab='q'}else{const q=clone(E.q),nu=loc('u',E.uid);if(E.isNew)nu.o.qs.push(q);else{const l=loc('q',q.id);if(l.u.id==E.uid)l.a[l.i]=q;else{l.a.splice(l.i,1);nu.o.qs.push(q)}}V='list'}}
+/* 演習 */
+else if(a=='solve'){S=mkS(fq(i).q,false);V='solve'}
+else if(a=='prev'){S=mkS(E.q,true);V='solve'}
+else if(a=='pk'){const k=+i,m=S.q.ans.multi;S.sel=m?(S.sel.includes(k)?S.sel.filter(x=>x!=k):[...S.sel,k]):[k]}
+else if(a=='chk'){S.fin=qSec();S.ok=judge();S.done=true;recQ();if(!S.pv)D.hs.push({q:S.q.id,t:Date.now(),ok:S.ok,sec:Math.floor(S.fin)})}
+else if(a=='next'){const l=loc('q',S.q.id),n=l&&l.a[l.i+1];if(n)S=mkS(n,false);else V='list'}
+else if(a=='again')S=mkS(S.q,S.pv);
+else if(a=='leave2'){recQ();sh=null;V='list'}
+else if(a=='calc'){const v=String(getP(i)??'').replace(/[,，円\s]/g,''),e=v&&!isNaN(Number(v))?String(Number(v)).replace('-','−'):'';const d=S&&S.cd&&S.cd[i];CA=d?{p:i,e:d.e,f:d.f,xl:d.xl,tab:'c'}:{p:i,e,f:e!=='',tab:'c'};sh='calc'}
+else if(a=='ck2'){ckey(j);if(S&&CA&&j!='ok'){S.cd=S.cd||{};S.cd[CA.p]={e:CA.e,f:CA.f,xl:CA.xl}}}
+else if(a=='cta')CA.tab=i;
+else if(a=='chr'){const h=D.calc[+i];CA.e=String(h.v).replace('-','−');CA.f=true;CA.xl=h.e;CA.tab='c';if(S){S.cd=S.cd||{};S.cd[CA.p]={e:CA.e,f:CA.f,xl:CA.xl}}}
+else if(a=='afl')AF=i;
+save();render()}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a&&!a.disabled)act(a.dataset.a,a.dataset.i,a.dataset.j)});
+document.addEventListener('input',e=>{const t=e.target,q=t.dataset&&t.dataset.p;if(!q)return;setP(q,t.value);save();document.querySelectorAll('[data-sum]').forEach(el=>{const[pp,k]=el.dataset.sum.split('|');el.textContent=fm(sumOf(getP(pp),k))})});
+let dr=null;document.addEventListener('pointerdown',e=>{const h=e.target.closest('.hd2');if(h){dr={y:e.clientY,h:$('#pt').offsetHeight};$('#m').classList.add('dg');try{h.setPointerCapture(e.pointerId)}catch(x){}}});
+document.addEventListener('pointermove',e=>{if(!dr)return;S.ph=Math.max(60,Math.min($('#m').clientHeight-220,dr.h+e.clientY-dr.y));$('#pt').style.flex='0 0 '+S.ph+'px'});
+document.addEventListener('pointerup',()=>{dr=null;$('#m').classList.remove('dg')});document.addEventListener('pointercancel',()=>{dr=null;$('#m').classList.remove('dg')});document.addEventListener('touchmove',e=>{if(dr)e.preventDefault()},{passive:false});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+boot();
