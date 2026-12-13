@@ -79,7 +79,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.3.2_50'),'設定画面に「v0.3.2_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.3.3_50'),'設定画面に「v0.3.3_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');

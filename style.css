@@ -48,3 +48,11 @@ input,textarea,select{font-size:16px}
 .ck{height:52px;border-radius:14px;background:var(--ln);font-size:20px}.ck.op{background:var(--opb);color:var(--bl)}.ck.ok{background:var(--bl);color:var(--onb);font-size:16px;font-weight:700}
 
 body:has(main.sv){overflow:hidden}
+
+/* ぼやけ対策の試験(v0.3.3) */
+#bxo{display:none}
+:root[data-bx="1"] #bxo,:root[data-bx="4"] #bxo{display:block;position:fixed;inset:0;background:rgba(0,0,0,.004);pointer-events:none;z-index:1}
+:root[data-bx="2"],:root[data-bx="4"]{overflow:hidden}
+:root[data-bx="2"] body,:root[data-bx="4"] body{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none}
+:root[data-bx="2"] body:not(:has(main.sv)) #m,:root[data-bx="4"] body:not(:has(main.sv)) #m{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+:root[data-bx="3"] main.sv,:root[data-bx="4"] main.sv{transform:translateZ(0);will-change:transform}

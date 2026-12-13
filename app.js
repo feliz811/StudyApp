@@ -7,7 +7,7 @@ const DB=(()=>{
   return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k))};
 })();
 
-const K='bk1',VER='0.3.2',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const K='bk1',VER='0.3.3',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blankAns=()=>({t:'journal',h:'',unit:'円',multi:false,opts:[{x:'',ok:true},{x:'',ok:false},{x:'',ok:false}],j:{d:[{a:'',v:''}],c:[{a:'',v:''}]},num:'',ta:'',td:[{a:'',v:''},{a:'',v:''}],tc:[{a:'',v:''}],tr:{rows:[{a:'',d:'',c:''}],sum:false}});
 const Q=(n,lv,tg,tx,mats,ans)=>({id:uid(),n,lv,tg,tx,mats,parts:[{...blankAns(),...ans}]});
@@ -80,7 +80,7 @@ return H('ストップウォッチ')+`<div style="text-align:center;margin-top:2
 <div style="margin-top:32px;display:grid;gap:12px"><button data-a="${b?'resume':'brk'}" class="bt pr">${b?'再開':'休憩'}</button>${b?'':'<button data-a="end" class="bt">終了して記録</button>'}</div>
 ${b?`<div style="text-align:center;margin-top:24px"><div class="g">今日の学習時間</div><div id="td" class="n" style="font-size:32px">${f(today())}</div></div>`:hist(D.ses.filter(s=>!s.q&&dayKey(s.s)==dayKey(Date.now())).slice(-2))}`};
 const lnk=(a,t,d,v)=>`<button data-a="${a}" class="row"><div style="flex:1"><div style="font-size:17px">${t}</div><div class="g">${d}</div></div><span class="g" style="font-size:14px">${v||''}</span>›</button>`;
-const set=()=>H('設定')+lnk('exam','試験の登録','試験名と試験日を設定',esc(D.exam.n))+lnk('theme','外観','タップで切り替え',{dark:'ダーク',light:'ライト',device:'デバイス設定'}[D.theme])+lnk('bgm','動画BGM登録','勉強中に流す動画を登録・編集',D.vids.length+'本')+lnk('bk','バックアップ・復元','GitHubへの自動バックアップと復元',D.gh&&D.gh.last?fmtT(D.gh.last).split(' ')[0]:'')+`<div class="g" style="position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12px">バージョン v${VER}_${(D.gh&&D.gh.rev)||0}</div>`;
+const set=()=>H('設定')+lnk('exam','試験の登録','試験名と試験日を設定',esc(D.exam.n))+lnk('theme','外観','タップで切り替え',{dark:'ダーク',light:'ライト',device:'デバイス設定'}[D.theme])+lnk('bgm','動画BGM登録','勉強中に流す動画を登録・編集',D.vids.length+'本')+lnk('bk','バックアップ・復元','GitHubへの自動バックアップと復元',D.gh&&D.gh.last?fmtT(D.gh.last).split(' ')[0]:'')+lnk('bx','ぼやけ対策の試験','出題画面の上端がぼやける場合に切り替え',BXN[bxGet()])+`<div class="g" style="position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12px">バージョン v${VER}_${(D.gh&&D.gh.rev)||0}</div>`;
 const exam=()=>H('試験の登録')+`<div class="g">試験名</div>${P('D.exam.n',D.exam.n,{ph:'税理士試験'})}<div class="g" style="margin-top:20px">試験日</div><input type="date" data-p="D.exam.d" value="${D.exam.d}">`;
 const bgmv=()=>H('動画BGM')+`<div class="g">登録済み（${D.vids.length}本）。名前は自由に書き換えられます</div>`+D.vids.map((v,i)=>`<div class="row"><input data-p="D.vids.${i}.name" value="${esc(v.name)}" aria-label="動画の名前" style="flex:1"><button data-a="up" data-i="${i}" class="ic" aria-label="上へ">↑</button><button data-a="del" data-i="${i}" class="ic" aria-label="削除">×</button></div>`).join('')+`<div class="g" style="margin-top:28px">動画を追加</div><div style="display:flex;gap:12px;margin-top:8px"><input id="url" placeholder="YouTubeのURLを貼り付け"><button data-a="add" class="bt pr" style="width:90px;flex:none;height:44px">追加</button></div><div id="msg" class="g" style="margin-top:8px">${msg}</div>`;
 let gbusy=0,GM='',GE=0,GR=null;
@@ -163,6 +163,10 @@ return P(A+'.tr.rows.'+i+'.'+k,r[k],{ac:k=='a',n:k!='a',ph,s:st+'height:44px;pad
 
 const trEdit=(a,A,pi)=>{const t=a.tr,RW=A+'.tr.rows';return `<div style="display:flex;justify-content:space-between;align-items:center"><button data-a="trimp" data-i="${pi}" class="lk">資料の試算表から科目を取り込む</button><span class="g" style="font-size:12px">単位：${esc(t.unit||'円')}</span></div>`+tgl('UI.pm',UI.pm,'解答欄を選ぶ')+`<div class="g" style="margin:8px 0 10px">${UI.pm?'青枠のマスが、演習で空欄になります。もう一度タップで解除できます':'「解答欄を選ぶ」をオンにすると、マスごとに解答欄を指定できます'}</div>
 <div class="g" style="padding:0 36px 6px">勘定科目<div style="display:flex;gap:6px;margin-top:2px"><span style="flex:1;text-align:right;padding-right:10px">借方</span><span style="flex:1;text-align:right;padding-right:10px">貸方</span></div></div>`+t.rows.map((r,i)=>`<div class="ar" style="align-items:flex-start"><span class="mv" style="margin-top:11px"><button data-a="aup" data-i="${RW}" data-j="${i}" aria-label="上へ">▲</button><button data-a="adn" data-i="${RW}" data-j="${i}" aria-label="下へ">▼</button></span><div style="flex:1;min-width:0;display:grid;gap:4px">${trCell(A,pi,i,r,'a','勘定科目')}<div style="display:flex;gap:6px">${trCell(A,pi,i,r,'d','借方')}${trCell(A,pi,i,r,'c','貸方')}</div></div><button data-a="adel" data-i="${RW}" data-j="${i}" aria-label="行を削除" style="width:28px;height:44px;color:var(--gr);font-size:20px">×</button></div>`).join('')+`<button data-a="aadd" data-i="${RW}" class="lk">＋ 行を追加</button>`+tgl(A+'.tr.sum',t.sum,'合計行を表示')+(t.sum?`<div style="margin-top:8px;padding:0 36px 0 36px"><div class="g">合計</div><div style="display:flex;gap:6px"><span class="n" style="flex:1;text-align:right;padding-right:10px">${fm(sumOf(t.rows,'d'))}</span><span class="n" style="flex:1;text-align:right;padding-right:10px">${fm(sumOf(t.rows,'c'))}</span></div></div>`:'')};
+const BXN=['なし(いまの状態)','案1 透明な固定層','案2 画面を固定','案3 合成層','案4 すべて'];
+const bxGet=()=>{try{return+(localStorage.getItem('bx')||0)||0}catch(e){return 0}};
+const bxSet=n=>{try{localStorage.setItem('bx',n)}catch(e){}bxApply()};
+function bxApply(){const n=bxGet();document.documentElement.dataset.bx=n;let o=document.getElementById('bxo');if(!o){o=document.createElement('div');o.id='bxo';document.body.appendChild(o)}}
 const DH='決算整理後残高試算表',UNITS=['円','千円','百万円','％','個','回','年','か月','日',''],DMAX=10;
 const PT=[['journal','仕訳','借方・貸方の科目と金額'],['trial','試算表','空欄になった行を入力'],['t','T字表','勘定の借方・貸方を入力'],['number','数値','金額や数を入力'],['choice','選択','選択肢から選ぶ']],PN=Object.fromEntries(PT.map(x=>[x[0],x[1]]));
 const TRI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
@@ -425,6 +429,7 @@ else if(a=='ddel'){UI.dd=i;sh='ddc'}
 else if(a=='ddy'){D.drafts=D.drafts.filter(x=>x.id!=UI.dd);sh=null;save()}
 else if(a=='dkeep'){dsave();if(eSnap()!==E.snap&&!E.did){sh=null;msg='下書きがいっぱいのため、残せません。下書きを整理してください'}else{sh=null;V=E.fd&&D.drafts.length?'dr':'list'}}
 else if(a=='ddrop'){D.drafts=D.drafts.filter(x=>x.id!=E.did);E.did=null;E.snap=null;sh=null;V=E.fd&&D.drafts.length?'dr':'list';save()}
+else if(a=='bx'){bxSet((bxGet()+1)%BXN.length)}
 else if(a=='pco'){UI.co=UI.co||{};UI.co[i]=!UI.co[i]}
 else if(a=='pdel'){if(E.q.parts.length>1){E.q.parts.splice(+i,1);UI.co={}}}
 else if(a=='pty'){E.pt=+i;sh='ptp'}
@@ -460,4 +465,4 @@ let dr=null;document.addEventListener('pointerdown',e=>{const h=e.target.closest
 document.addEventListener('pointermove',e=>{if(!dr)return;S.ph=Math.max(60,Math.min($('#m').clientHeight-220,dr.h+e.clientY-dr.y));$('#pt').style.flex='0 0 '+S.ph+'px'});
 document.addEventListener('pointerup',()=>{dr=null;$('#m').classList.remove('dg')});document.addEventListener('pointercancel',()=>{dr=null;$('#m').classList.remove('dg')});document.addEventListener('touchmove',e=>{if(dr)e.preventDefault()},{passive:false});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
-boot();
+bxApply();boot();
