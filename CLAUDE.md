@@ -29,3 +29,4 @@
 - GitHub APIは fetch で直接呼ぶ(api.github.com、CORS可)。Service Workerは同一オリジンのみ処理するので影響しない。
 - トークンは絶対にコード・バックアップ・ログに入れない(D.gh は pay() に含めない)。
 - smoke.js は GitHub をモックして、接続・保存・復元・ファイル・自動バックアップまで検証する。
+- v0.2.1: 版番号(rev)による上書き防止。backup.json は {app,ver,rev,at,data}。
