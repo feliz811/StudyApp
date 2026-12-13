@@ -7,7 +7,7 @@ const DB=(()=>{
   return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k))};
 })();
 
-const K='bk1',VER='0.1.2',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const K='bk1',VER='0.2.0',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blankAns=()=>({t:'journal',multi:false,opts:[{x:'',ok:true},{x:'',ok:false},{x:'',ok:false}],j:{d:[{a:'',v:''}],c:[{a:'',v:''}]},num:'',ta:'',td:[{a:'',v:''},{a:'',v:''}],tc:[{a:'',v:''}],tr:{rows:[{a:'',d:'',c:''}],sum:false}});
 const Q=(n,lv,tg,tx,mats,ans)=>({id:uid(),n,lv,tg,tx,mats,ans:{...blankAns(),...ans}});
@@ -22,17 +22,17 @@ Q('I-6 決算整理後残高試算表','応用','10','決算整理事項にも�
 ]}]});
 let D={exam:{n:'',d:''},theme:'dark',vids:[],ses:[],run:null,tree:null,seedV:0,hs:[],ex:{},calc:[]},V='home',cur=0,msg='';
 let UI={pm:false},E=null,S=null,NM=null,MT=null,mg=false,tab='q',ri=0,sh=null,lastV='';
-const BK={watch:'home',set:'home',exam:'set',bgm:'set',bk:'set'};
+const BK={watch:'home',set:'home',exam:'set',bgm:'set',bk:'set',ghs:'bk'};
 let svT=null;
 const flush=()=>{clearTimeout(svT);svT=null;DB.put('D',D).catch(()=>{msg='保存に失敗しました。空き容量を確認してください';render()})};
 const save=()=>{clearTimeout(svT);svT=setTimeout(flush,250)};
-addEventListener('visibilitychange',()=>{if(document.hidden&&svT)flush()});addEventListener('pagehide',()=>{if(svT)flush()});
+addEventListener('visibilitychange',()=>{if(document.hidden&&svT)flush();if(!document.hidden)setTimeout(()=>{try{ghAuto()}catch(e){}},1500)});addEventListener('pagehide',()=>{if(svT)flush()});
 async function boot(){let sv=null;try{sv=await DB.get('D')}catch(e){}
 if(!sv){try{sv=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}}
-D={...D,...(sv||{})};if(!D.tree)D.tree=[];if(D.seedV!==2){D.tree.push(sample());D.seedV=2}D.hs=D.hs||[];D.ex=D.ex||{};D.calc=D.calc||[];
+D={...D,...(sv||{})};if(!D.tree)D.tree=[];if(D.seedV!==2){D.tree.push(sample());D.seedV=2}D.hs=D.hs||[];D.ex=D.ex||{};D.calc=D.calc||[];D.gh={repo:'',tok:'',auto:true,last:0,sig:'',err:'',try:0,...(D.gh||{})};
 if(!sv)flush();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-theme();render();setInterval(tick,1000)}
+theme();render();setInterval(tick,1000);setTimeout(ghAuto,3000)}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f=s=>p(s/3600|0)+':'+p(s/60%60|0)+':'+p(Math.floor(s)%60),mm=s=>p(s/60|0)+':'+p(Math.floor(s)%60);
 const hm=t=>{const d=new Date(t);return p(d.getHours())+':'+p(d.getMinutes())};
@@ -79,10 +79,51 @@ return H('ストップウォッチ')+`<div style="text-align:center;margin-top:2
 <div style="margin-top:32px;display:grid;gap:12px"><button data-a="${b?'resume':'brk'}" class="bt pr">${b?'再開':'休憩'}</button>${b?'':'<button data-a="end" class="bt">終了して記録</button>'}</div>
 ${b?`<div style="text-align:center;margin-top:24px"><div class="g">今日の学習時間</div><div id="td" class="n" style="font-size:32px">${f(today())}</div></div>`:hist(D.ses.filter(s=>!s.q&&dayKey(s.s)==dayKey(Date.now())).slice(-2))}`};
 const lnk=(a,t,d,v)=>`<button data-a="${a}" class="row"><div style="flex:1"><div style="font-size:17px">${t}</div><div class="g">${d}</div></div><span class="g" style="font-size:14px">${v||''}</span>›</button>`;
-const set=()=>H('設定')+lnk('exam','試験の登録','試験名と試験日を設定',esc(D.exam.n))+lnk('theme','外観','タップで切り替え',{dark:'ダーク',light:'ライト',device:'デバイス設定'}[D.theme])+lnk('bgm','動画BGM登録','勉強中に流す動画を登録・編集',D.vids.length+'本')+lnk('bk','バックアップ・復元','データの書き出しと読み込み')+`<div class="g" style="margin-top:24px;text-align:center;font-size:12px">バージョン ${VER}</div>`;
+const set=()=>H('設定')+lnk('exam','試験の登録','試験名と試験日を設定',esc(D.exam.n))+lnk('theme','外観','タップで切り替え',{dark:'ダーク',light:'ライト',device:'デバイス設定'}[D.theme])+lnk('bgm','動画BGM登録','勉強中に流す動画を登録・編集',D.vids.length+'本')+lnk('bk','バックアップ・復元','GitHubへの自動バックアップと復元',D.gh&&D.gh.last?fmtT(D.gh.last).split(' ')[0]:'')+`<div class="g" style="margin-top:24px;text-align:center;font-size:12px">バージョン ${VER}</div>`;
 const exam=()=>H('試験の登録')+`<div class="g">試験名</div>${P('D.exam.n',D.exam.n,{ph:'税理士試験'})}<div class="g" style="margin-top:20px">試験日</div><input type="date" data-p="D.exam.d" value="${D.exam.d}">`;
 const bgmv=()=>H('動画BGM')+`<div class="g">登録済み（${D.vids.length}本）。名前は自由に書き換えられます</div>`+D.vids.map((v,i)=>`<div class="row"><input data-p="D.vids.${i}.name" value="${esc(v.name)}" aria-label="動画の名前" style="flex:1"><button data-a="up" data-i="${i}" class="ic" aria-label="上へ">↑</button><button data-a="del" data-i="${i}" class="ic" aria-label="削除">×</button></div>`).join('')+`<div class="g" style="margin-top:28px">動画を追加</div><div style="display:flex;gap:12px;margin-top:8px"><input id="url" placeholder="YouTubeのURLを貼り付け"><button data-a="add" class="bt pr" style="width:90px;flex:none;height:44px">追加</button></div><div id="msg" class="g" style="margin-top:8px">${msg}</div>`;
-const bk=()=>H('バックアップ・復元')+`<div class="g">下の文字列を保存しておくと、別の端末に貼り付けて復元できます</div><textarea id="bk" rows="10" style="margin-top:8px">${esc(JSON.stringify({exam:D.exam,theme:D.theme,vids:D.vids,ses:D.ses,tree:D.tree,hs:D.hs,calc:D.calc}))}</textarea><button data-a="imp" class="bt pr" style="margin-top:16px">この内容を読み込む</button><div id="msg" class="g" style="margin-top:8px">${msg}</div>`;
+let gbusy=0,GM='',GE=0,GR=null;
+const setM=(t,e)=>{GM=t;GE=e?1:0};
+const rr=()=>{if(['bk','ghs','set','home'].includes(V))render()};
+const pay=()=>({exam:D.exam,theme:D.theme,vids:D.vids,ses:D.ses,tree:D.tree,hs:D.hs,calc:D.calc});
+const pjson=()=>JSON.stringify({app:'bookkeeping',ver:VER,at:new Date().toISOString(),data:pay()});
+const sigOf=()=>{const x=JSON.stringify(pay());let h=5381;for(let i=0;i<x.length;i++)h=(h*33^x.charCodeAt(i))>>>0;return h+':'+x.length};
+const fmtT=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes())};
+const ghOk=()=>!!(D.gh&&/^[\w.-]+\/[\w.-]+$/.test((D.gh.repo||'').trim())&&(D.gh.tok||'').trim());
+const GH=(path,o={})=>fetch('https://api.github.com/repos/'+D.gh.repo.trim()+path,{...o,headers:{Authorization:'Bearer '+D.gh.tok.trim(),Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(o.headers||{})}});
+const b64=x=>{const b=new TextEncoder().encode(x);let r='';for(let i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)};
+const ghStat=n=>n==401?'トークンが正しくないか、期限が切れています':n==403?'権限がありません（Contents の Read and write が必要です）':n==404?'リポジトリが見つかりません（名前とトークンの対象を確認してください）':'GitHubとの通信に失敗しました（'+n+'）';
+const errT=e=>e instanceof TypeError?'通信できませんでした。電波を確認してください':(e&&e.message)||'失敗しました';
+const pickD=x=>{const d=x&&x.app==='bookkeeping'&&x.data?x.data:x;if(!d||!Array.isArray(d.tree))throw new Error('バックアップの形式が正しくありません');return d};
+async function ghCheck(){const r=await GH('');if(!r.ok)throw new Error(ghStat(r.status));const j=await r.json();if(!j.private)throw new Error('公開リポジトリには保存できません。非公開（Private）のリポジトリを指定してください');if(j.permissions&&!j.permissions.push)throw new Error('書き込み権限がありません（Contents の Read and write が必要です）')}
+async function ghSave(){if(gbusy)return;if(!ghOk()){setM('リポジトリ名とトークンを入力してください',1);rr();return}gbusy=1;setM('確認中…');rr();
+try{await ghCheck();D.gh.repo=D.gh.repo.trim();D.gh.tok=D.gh.tok.trim();D.gh.err='';D.gh.try=0;setM('接続できました。設定を保存しました');save()}catch(e){setM(errT(e),1)}gbusy=0;rr()}
+async function ghBackup(){if(gbusy)return;if(!ghOk()){setM('先に「接続の設定」を行ってください',1);rr();return}gbusy=1;rr();
+try{const sig=sigOf(),body=pjson();let sha;const g=await GH('/contents/backup.json');if(g.ok)sha=(await g.json()).sha;else if(g.status!=404)throw new Error(ghStat(g.status));
+const r=await GH('/contents/backup.json',{method:'PUT',body:JSON.stringify({message:'backup '+fmtT(Date.now()),content:b64(body),...(sha?{sha}:{})})});if(!r.ok)throw new Error(ghStat(r.status));
+D.gh.last=Date.now();D.gh.sig=sig;D.gh.err='';D.gh.try=0;setM('')}catch(e){D.gh.err=errT(e)}gbusy=0;save();rr()}
+function ghAuto(){const g=D.gh;if(!g||!g.auto||!ghOk()||gbusy||V=='solve'||S&&V=='solve')return;if(dayKey(g.last||0)===dayKey(Date.now()))return;if(Date.now()-(g.try||0)<6e5)return;if(sigOf()===g.sig)return;g.try=Date.now();ghBackup()}
+async function ghRestoreAsk(){if(gbusy)return;if(!ghOk()){setM('先に「接続の設定」を行ってください',1);rr();return}gbusy=1;setM('バックアップを確認中…');rr();
+try{const c=await GH('/commits?path=backup.json&per_page=1');if(!c.ok)throw new Error(ghStat(c.status));const cj=await c.json();if(!cj.length)throw new Error('バックアップがまだありません');
+const r=await GH('/contents/backup.json',{headers:{Accept:'application/vnd.github.raw+json'}});if(!r.ok)throw new Error(ghStat(r.status));
+const d=pickD(JSON.parse(await r.text()));GR={t:new Date(cj[0].commit.committer.date).getTime(),d,src:'gh'};sh='rest';setM('')}catch(e){setM(e instanceof SyntaxError?'バックアップの形式が正しくありません':errT(e),1)}gbusy=0;rr()}
+function applyRestore(){if(!GR)return;['exam','theme','vids','ses','tree','hs','calc'].forEach(k=>{if(GR.d[k]!==undefined)D[k]=GR.d[k]});D.hs=D.hs||[];D.calc=D.calc||[];D.tree=D.tree||[];cur=0;curInit=0;theme();D.gh.sig=sigOf();const f=GR.src=='file';setM(f?'読み込みました':'復元しました');GR=null;sh=null;save()}
+async function fExport(){const nm='bookkeeping-'+new Date().toISOString().slice(0,10)+'.json',f=new File([pjson()],nm,{type:'application/json'});
+try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nm});setM('書き出しました');rr();return}}catch(e){if(e&&e.name==='AbortError')return}
+const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2e3);setM('書き出しました');rr()}
+function fImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const x=JSON.parse(await f.text()),d=pickD(x);GR={t:x.at?new Date(x.at).getTime():f.lastModified,d,src:'file'};sh='rest';setM('')}catch(e){setM(e instanceof SyntaxError?'読み込めませんでした（ファイルの形式が違います）':errT(e),1)}rr()};i.click()}
+const brow=(a,t,c)=>`<button data-a="${a}" class="row" style="padding:0"><span style="flex:1;${c?'color:'+c:''}">${t}</span></button>`;
+const gsec=t=>`<div class="g" style="margin:24px 0 4px">${t}</div>`;
+const gmsg=()=>GM?`<div style="margin-top:12px;font-size:13px;${GE?'color:#f87171':'color:var(--gr)'}">${esc(GM)}</div>`:'';
+const bk=()=>{const g=D.gh,st=!ghOk()?'未設定':g.auto?'オン':'オフ';return H('バックアップ・復元')+gsec('GitHubへの自動バックアップ')
++`<button data-a="ghs" class="row" style="padding:0"><span style="flex:1">接続の設定</span><span class="g">${st}</span><span class="g">›</span></button>`
++`<div class="row"><span style="flex:1">前回のバックアップ</span><span class="g">${g.last?fmtT(g.last):'まだありません'}</span></div>`
++(g.err?`<div style="margin-top:8px;font-size:13px;color:#f87171">${esc(g.err)}</div>`:'')
++brow('gnow',gbusy?'処理中…':'今すぐバックアップ','var(--bl)')+brow('grest','GitHubから復元')
++gsec('ファイルで書き出し・復元')+brow('fex','ファイルに書き出す')+brow('fim','ファイルから読み込む')+gmsg()};
+const ghsv=()=>H('接続の設定')+lab('バックアップ先のリポジトリ','0 0 6px')+`<input data-p="D.gh.repo" value="${esc(D.gh.repo)}" placeholder="ユーザー名/リポジトリ名" autocapitalize="none" autocorrect="off" spellcheck="false">`
++lab('アクセストークン','20px 0 6px')+`<input type="password" data-p="D.gh.tok" value="${esc(D.gh.tok)}" placeholder="github_pat_…" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="g" style="margin-top:8px;font-size:12px">そのリポジトリだけの Contents (Read and write) 権限で作ったものを貼り付けます</div>`
++tgl('D.gh.auto',D.gh.auto,'自動でバックアップする').replace('style="display:flex','style="padding:0;display:flex')+`<button data-a="gsave" class="bt pr" style="margin-top:24px">接続を確認して保存</button>`+gmsg();
 const nav=()=>`<nav class="nav">${[['home','ホーム','M3 11l9-8 9 8v10H3z'],['list','問題一覧','M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1']].map(x=>`<button data-a="${x[0]}" class="${V==x[0]?'on':''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="${x[2]}"/></svg>${x[1]}</button>`).join('')}</nav>`;
 /* ---- 問題一覧 ---- */
 const dots=b=>b?`<button data-a="menu" data-i="${b[0]}" data-j="${b[1]}" class="ic" aria-label="操作メニュー" style="font-size:22px;color:var(--gr)">⋯</button>`:'';
@@ -268,11 +309,12 @@ if(sh=='pick')c=`<div style="font-weight:700;font-size:17px;margin-bottom:8px">�
 if(sh=='view')c=`<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:17px">問題と資料</div><button data-a="shx" class="bl" style="height:44px">閉じる</button></div><div style="line-height:1.7;font-size:15px;white-space:pre-wrap">${esc(E.q.tx)||'<span class="g">問題文はまだありません</span>'}</div>`+E.q.mats.map(matHtml).join('');
 if(sh=='acc'){const cv=getP(AP),gs=['すべて',...AG.map(g=>g[0])],ls=AG.filter(g=>AF=='すべて'||g[0]==AF).flatMap(g=>g[1].split(','));c=`<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:17px">勘定科目を選ぶ</div><button data-a="shx" class="bl" style="height:44px;padding:0 4px">閉じる</button></div><div style="display:flex;gap:8px;overflow-x:auto;margin:6px -24px 6px;padding:0 24px">${gs.map(g=>`<button data-a="afl" data-i="${g}" style="flex:none;height:34px;padding:0 14px;border-radius:17px;font-size:13px;background:${g==AF?'var(--bl)':'var(--ln)'};color:${g==AF?'var(--onb)':'inherit'}">${g}</button>`).join('')}</div><div style="height:min(440px,52vh);overflow-y:auto">${ls.map(a=>`<button data-a="accp" data-j="${a}" style="display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;border-bottom:1px solid var(--ln);font-size:15px;text-align:left;color:${a==cv?'var(--bl)':'inherit'}"><span>${a}</span><span>${a==cv?'✓':''}</span></button>`).join('')}<button data-a="accp" data-j="" class="it g" style="margin-top:6px">選択を解除</button></div>`}
 if(sh=='calc')c=calcSheet();
+if(sh=='rest'&&GR){const f=GR.src=='file';return `<div class="ov" data-a="shx"></div><div style="position:fixed;left:24px;right:24px;top:36%;background:var(--sf);border-radius:20px;padding:24px;z-index:6;max-width:520px;margin:0 auto"><div style="font-weight:700;font-size:17px">${f?'ファイルから読み込みますか？':'GitHubから復元しますか？'}</div><div class="g" style="margin-top:10px;font-size:14px;line-height:1.6">${fmtT(GR.t)} ${f?'のファイルを読み込みます':'のバックアップを復元します'}。現在のデータは上書きされます。</div><div style="display:flex;gap:12px;margin-top:24px"><button data-a="shx" class="bt" style="height:48px">キャンセル</button><button data-a="rest2" class="bt" style="height:48px;color:#f87171">${f?'読み込む':'復元する'}</button></div></div>`}
 if(sh=='leave')return `<div class="ov" data-a="shx"></div><div style="position:fixed;left:24px;right:24px;top:36%;background:var(--sf);border-radius:20px;padding:24px;z-index:6;max-width:520px;margin:0 auto"><div style="font-weight:700;font-size:17px">出題を終了しますか？</div><div class="g" style="margin-top:10px;font-size:14px;line-height:1.6">入力した解答は記録されません。</div><div style="display:flex;gap:12px;margin-top:24px"><button data-a="shx" class="bt" style="height:48px">続ける</button><button data-a="leave2" class="bt pr" style="height:48px">終了する</button></div></div>`;
 if(sh=='rec'){const e=Math.floor(D.run.acc);c=`<div style="font-weight:700;font-size:17px;text-align:center">${e/3600|0}時間${e/60%60|0}分${e%60}秒を記録しますか？</div><div style="display:grid;gap:12px;margin-top:20px"><button data-a="recok" class="bt pr">記録する</button><button data-a="recno" class="bt" style="color:#f87171">記録せずホームへ</button><button data-a="rcx" class="bt">キャンセル（計測を再開）</button></div>`}
 return `<div class="ov" data-a="${sh=='rec'?'rcx':'shx'}"></div><div class="sh${sh=='calc'?' cs':''}">${c}</div>`}
 /* ---- 描画 ---- */
-const VIEWS={home,watch,set,exam,bgm:bgmv,bk,list,edit,res:resv,solve};
+const VIEWS={home,watch,set,exam,bgm:bgmv,bk,ghs:ghsv,list,edit,res:resv,solve};
 let bgId='',bgP=null,ytQ=[],ytBad=0;
 function ytLoad(cb){if(window.YT&&YT.Player)return cb();ytQ.push(cb);if(document.getElementById('ytapi'))return;const sc=document.createElement('script');sc.id='ytapi';sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>{ytBad=1;ytQ.splice(0).forEach(f=>f())};document.head.appendChild(sc);window.onYouTubeIframeAPIReady=()=>{ytQ.splice(0).forEach(f=>f())}}
 function bgNext(){const n=D.vids.length;if(!n||!bgP)return;if(n<2){try{bgP.seekTo(0);bgP.playVideo()}catch(e){}return}let j;do{j=Math.random()*n|0}while(j==cur);cur=j;if(V=='home')render();else bgSync()}
@@ -299,8 +341,8 @@ const push=(s,e,sec)=>{if(sec>=1)D.ses.push({s,e,sec:Math.floor(sec)})};
 function act(a,i,j){const r=D.run;msg='';
 if(a=='back'){if(V=='watch'&&r){if(r.mode=='run'){r.acc=elapsed();r.t0=0;r.mode='pause';sh='rec'}else if(r.mode=='break'){D.run=null;sh=null;V='home'}}
 else if(V=='solve'&&S&&!S.done&&!S.pv&&sh!='leave'){sh='leave'}
-else{if(V=='solve')recQ();sh=null;V=V=='solve'?(S.pv?'edit':'list'):V=='res'?'edit':V=='edit'?'list':V=='bgm'?bgFrom:(BK[V]||'home')}}
-else if(['home','list','set','exam','bgm','bk'].includes(a)){if(a=='bgm')bgFrom=V=='home'?'home':'set';V=a;sh=null}
+else{if(V=='solve')recQ();GM='';sh=null;V=V=='solve'?(S.pv?'edit':'list'):V=='res'?'edit':V=='edit'?'list':V=='bgm'?bgFrom:(BK[V]||'home')}}
+else if(['home','list','set','exam','bgm','bk','ghs'].includes(a)){if(a=='bk'||a=='ghs')GM='';if(a=='bgm')bgFrom=V=='home'?'home':'set';V=a;sh=null}
 else if(a=='start'){if(!D.run){D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};}else if(D.run.mode=='pause'){D.run.t0=Date.now();D.run.mode='run'}V='watch'}
 else if(a=='resume'){if(r.mode=='break')D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};else{r.t0=Date.now();r.mode='run'}}
 else if(a=='brk'){push(r.st,Date.now(),elapsed());D.run={st:Date.now(),acc:0,t0:0,mode:'break',bs:Date.now()}}
@@ -313,7 +355,7 @@ else if(a=='pick')cur=+i;
 else if(a=='add'){const m=/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec($('#url').value);if(m)D.vids.push({id:m[1],name:'動画'+(D.vids.length+1)});else msg='URLを読み取れませんでした'}
 else if(a=='del')D.vids.splice(+i,1);
 else if(a=='up'&&+i>0)[D.vids[i-1],D.vids[i]]=[D.vids[i],D.vids[i-1]];
-else if(a=='imp'){try{const x=JSON.parse($('#bk').value);['exam','theme','vids','ses','tree','hs','calc'].forEach(k=>{if(x[k]!==undefined)D[k]=x[k]});theme();msg='読み込みました'}catch(e){msg='読み込めませんでした'}}
+else if(a=='gnow')ghBackup();else if(a=='grest')ghRestoreAsk();else if(a=='gsave')ghSave();else if(a=='fex')fExport();else if(a=='fim')fImport();else if(a=='rest2')applyRestore();
 /* 問題一覧 */
 else if(a=='tgl')D.ex[i]=!D.ex[i];
 else if(a=='mg')mg=!mg;

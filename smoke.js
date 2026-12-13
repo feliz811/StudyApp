@@ -27,5 +27,44 @@ await p.click('[data-a=list]');
 ok((await p.innerText('main')).includes('正解'),'リロード後も解答履歴が残る(IndexedDB)');
 const sw=await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return !!r});
 ok(sw,'Service Worker が登録される');
+
+// --- GitHubバックアップ(GitHubはモックに差し替え) ---
+const gh={file:null,sha:0,priv:true,puts:0};
+await ctx.route('https://api.github.com/**',r=>{const q=r.request(),u=new URL(q.url()),pth=u.pathname,J=(o,st=200)=>r.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+if(pth==='/repos/me/backup')return J({private:gh.priv,permissions:{push:true}});
+if(pth==='/repos/me/backup/commits')return gh.file?J([{commit:{committer:{date:'2026-12-13T04:05:00Z'}}}]):J([]);
+if(pth==='/repos/me/backup/contents/backup.json'){
+ if(q.method()==='PUT'){const b=JSON.parse(q.postData());if(gh.file&&b.sha!==String(gh.sha))return J({},422);gh.file=Buffer.from(b.content,'base64').toString('utf8');gh.sha++;gh.puts++;return J({content:{sha:String(gh.sha)}},201)}
+ if(!gh.file)return J({},404);
+ if((q.headers()['accept']||'').includes('raw'))return r.fulfill({status:200,contentType:'text/plain',body:gh.file});
+ return J({sha:String(gh.sha)})}
+return J({},404)});
+await p.click('[data-a=home]');await p.click('[data-a=set]');await p.click('[data-a=bk]');
+ok((await p.innerText('main')).includes('まだありません'),'バックアップ画面(前回: まだありません)');
+await p.click('[data-a=ghs]');await p.fill('[data-p="D.gh.repo"]','me/backup');await p.fill('[data-p="D.gh.tok"]','github_pat_TEST');
+gh.priv=false;await p.click('[data-a=gsave]');await p.waitForTimeout(300);
+ok((await p.innerText('main')).includes('公開リポジトリには保存できません'),'公開リポジトリは拒否される');
+gh.priv=true;await p.click('[data-a=gsave]');await p.waitForTimeout(300);
+ok((await p.innerText('main')).includes('接続できました'),'接続の確認に成功');
+await p.click('[data-a=back]');await p.click('[data-a=gnow]');await p.waitForTimeout(400);
+let bj=gh.file&&JSON.parse(gh.file);
+ok(bj&&bj.app==='bookkeeping'&&Array.isArray(bj.data.tree),'GitHubに backup.json が保存される');
+ok(!gh.file.includes('github_pat_TEST')&&!gh.file.includes('"gh"'),'トークンはバックアップに含まれない');
+ok(!(await p.innerText('main')).includes('まだありません'),'前回のバックアップ日時が表示される');
+await p.click('[data-a=gnow]');await p.waitForTimeout(400);ok(gh.puts===2,'2回目の保存(sha付きの上書き)が成功');
+await p.evaluate(()=>{D.exam.n='変更後'});
+await p.click('[data-a=grest]');await p.waitForTimeout(400);
+ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'復元の確認ダイアログが出る');
+await p.click('[data-a=rest2]');await p.waitForTimeout(200);
+ok(await p.evaluate(()=>D.exam.n!=='変更後'),'GitHubから復元できる');
+const [dl]=await Promise.all([p.waitForEvent('download'),p.click('[data-a=fex]')]);
+const fp=await dl.path();ok(JSON.parse(fs.readFileSync(fp,'utf8')).data.tree.length>0,'ファイルに書き出せる');
+await p.evaluate(()=>{D.exam.n='別の値'});
+const [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('[data-a=fim]')]);await fc.setFiles(fp);await p.waitForTimeout(300);
+ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'ファイル読み込みの確認ダイアログが出る');
+await p.click('[data-a=rest2]');await p.waitForTimeout(200);ok(await p.evaluate(()=>D.exam.n!=='別の値'),'ファイルから読み込める');
+await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
+ok(gh.puts===3&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
+await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===3,'変更がなければ自動バックアップしない');
 ok(errs.length==0,'JSエラーなし '+errs.join(' / '));
 await b.close();srv.close()})();
