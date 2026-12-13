@@ -7,7 +7,7 @@ const DB=(()=>{
   return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k))};
 })();
 
-const K='bk1',VER='0.1.1',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const K='bk1',VER='0.1.2',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blankAns=()=>({t:'journal',multi:false,opts:[{x:'',ok:true},{x:'',ok:false},{x:'',ok:false}],j:{d:[{a:'',v:''}],c:[{a:'',v:''}]},num:'',ta:'',td:[{a:'',v:''},{a:'',v:''}],tc:[{a:'',v:''}],tr:{rows:[{a:'',d:'',c:''}],sum:false}});
 const Q=(n,lv,tg,tx,mats,ans)=>({id:uid(),n,lv,tg,tx,mats,ans:{...blankAns(),...ans}});
@@ -70,14 +70,14 @@ return `<svg viewBox="0 0 342 236" width="100%" fill="var(--gr)" font-size="11" 
 const home=()=>{const d=days(),ids=new Set(allQ().map(x=>x.q.id)),an=new Set(D.hs.filter(h=>ids.has(h.q)).map(h=>h.q)).size;return `<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:28px">ホーム</h1><button data-a="set" class="ic" aria-label="設定"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M10.3 2h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.3.5v3.4l-2.3.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.3-.5v-3.4l2.3-.5.7-1.7-1.6-2.3 2.4-2.4 2.3 1.6 1.7-.7z" stroke-linejoin="round"/></svg></button></div>
 <div class="top"><div style="display:flex;gap:36px;align-items:flex-end;flex-wrap:wrap"><div>${d!=null&&d>=0?`<div class="g">${esc(D.exam.n)||'試験'}</div><div style="font-size:18px;white-space:nowrap">あと<span class="n big">${d}</span>日</div>`:'<button data-a="exam" class="g" style="text-decoration:underline">試験日を設定する</button>'}</div><div><div class="g">解答数 / 問題数</div><div class="n" style="font-size:36px;line-height:1.2">${an}<span class="g" style="font-size:22px"> / ${ids.size}</span></div></div></div>
 <div><div class="g">今日の学習時間</div><div id="td" class="n big">${f(today())}</div><button data-a="start" class="bt pr" style="width:160px;height:44px;border-radius:22px;font-size:15px;margin-top:8px">${D.run?'計測画面へ':'計測する'}</button></div></div>
-<h2>学習履歴</h2>${graph()}`};
+<h2>学習履歴</h2>${graph()}${bgm()}`};
 const hist=s=>s.length?`<div style="margin-top:24px"><div class="g">今日のストップウォッチ履歴</div>${s.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:4px"><span>${hm(x.s)} – ${hm(x.e)}</span><span class="n">${f(x.sec)}</span></div>`).join('')}</div>`:'';
-const bgm=()=>`<div style="margin-top:24px"><div class="g">BGM</div>${D.vids.length?`<div style="display:flex;gap:12px;margin-top:8px"><div style="width:200px;height:200px;flex:none;border-radius:12px;background:var(--sf);overflow:hidden"><div id="bgs" style="width:200px;height:200px"></div></div><div style="flex:1;height:200px;overflow-y:auto">${D.vids.map((v,i)=>`<button data-a="pick" data-i="${i}" class="vr ${i==cur?'bl':''}">${i==cur?'▶ ':''}${esc(v.name)}</button>`).join('')}</div></div>`:'<button data-a="bgm" class="g" style="text-decoration:underline;margin-top:8px">動画を登録する</button>'}</div>`;
+const bgm=()=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:32px"><h2 style="margin:0">BGM</h2><button data-a="bgm" class="g" style="color:var(--bl);font-size:15px;height:36px;padding:0 4px">編集</button></div>${D.vids.length?`<div style="display:flex;gap:12px;margin-top:12px"><div style="width:200px;height:200px;flex:none;border-radius:12px;background:var(--sf);overflow:hidden"><div id="bgs" style="width:200px;height:200px"></div></div><div style="flex:1;height:200px;overflow-y:auto">${D.vids.map((v,i)=>`<button data-a="pick" data-i="${i}" class="vr ${i==cur?'bl':''}">${i==cur?'▶ ':''}${esc(v.name)}</button>`).join('')}</div></div>`:'<button data-a="bgm" class="g" style="text-decoration:underline;margin-top:12px">動画を登録する</button>'}`;
 const watch=()=>{const r=D.run,b=r.mode=='break',st=b?['休憩中','gn']:['計測中','bl'];
 return H('ストップウォッチ')+`<div style="text-align:center;margin-top:20px"><div class="${st[1]}" style="font-size:14px">● ${st[0]}</div><div id="tm" class="n" style="font-size:84px;line-height:1;margin-top:12px"></div></div>
 <div class="bar" style="margin-top:32px"><i style="background:var(${b?'--gn':'--bl'})"></i></div>
 <div style="margin-top:32px;display:grid;gap:12px"><button data-a="${b?'resume':'brk'}" class="bt pr">${b?'再開':'休憩'}</button>${b?'':'<button data-a="end" class="bt">終了して記録</button>'}</div>
-${b?`<div style="text-align:center;margin-top:24px"><div class="g">今日の学習時間</div><div id="td" class="n" style="font-size:32px">${f(today())}</div></div>`:hist(D.ses.filter(s=>!s.q&&dayKey(s.s)==dayKey(Date.now())).slice(-2))}${bgm()}`};
+${b?`<div style="text-align:center;margin-top:24px"><div class="g">今日の学習時間</div><div id="td" class="n" style="font-size:32px">${f(today())}</div></div>`:hist(D.ses.filter(s=>!s.q&&dayKey(s.s)==dayKey(Date.now())).slice(-2))}`};
 const lnk=(a,t,d,v)=>`<button data-a="${a}" class="row"><div style="flex:1"><div style="font-size:17px">${t}</div><div class="g">${d}</div></div><span class="g" style="font-size:14px">${v||''}</span>›</button>`;
 const set=()=>H('設定')+lnk('exam','試験の登録','試験名と試験日を設定',esc(D.exam.n))+lnk('theme','外観','タップで切り替え',{dark:'ダーク',light:'ライト',device:'デバイス設定'}[D.theme])+lnk('bgm','動画BGM登録','勉強中に流す動画を登録・編集',D.vids.length+'本')+lnk('bk','バックアップ・復元','データの書き出しと読み込み')+`<div class="g" style="margin-top:24px;text-align:center;font-size:12px">バージョン ${VER}</div>`;
 const exam=()=>H('試験の登録')+`<div class="g">試験名</div>${P('D.exam.n',D.exam.n,{ph:'税理士試験'})}<div class="g" style="margin-top:20px">試験日</div><input type="date" data-p="D.exam.d" value="${D.exam.d}">`;
@@ -273,15 +273,20 @@ if(sh=='rec'){const e=Math.floor(D.run.acc);c=`<div style="font-weight:700;font-
 return `<div class="ov" data-a="${sh=='rec'?'rcx':'shx'}"></div><div class="sh${sh=='calc'?' cs':''}">${c}</div>`}
 /* ---- 描画 ---- */
 const VIEWS={home,watch,set,exam,bgm:bgmv,bk,list,edit,res:resv,solve};
-let bgId='';
+let bgId='',bgP=null,ytQ=[],ytBad=0;
+function ytLoad(cb){if(window.YT&&YT.Player)return cb();ytQ.push(cb);if(document.getElementById('ytapi'))return;const sc=document.createElement('script');sc.id='ytapi';sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>{ytBad=1;ytQ.splice(0).forEach(f=>f())};document.head.appendChild(sc);window.onYouTubeIframeAPIReady=()=>{ytQ.splice(0).forEach(f=>f())}}
+function bgNext(){const n=D.vids.length;if(!n||!bgP)return;if(n<2){try{bgP.seekTo(0);bgP.playVideo()}catch(e){}return}let j;do{j=Math.random()*n|0}while(j==cur);cur=j;if(V=='home')render();else bgSync()}
+function bgMake(h){if(bgP||!$('#bgp'))return;if(ytBad||!(window.YT&&YT.Player)){h.innerHTML='<iframe src="https://www.youtube.com/embed/'+bgId+'" width="200" height="200" style="border:0" allow="autoplay;encrypted-media" title="BGM"></iframe>';return}
+bgP=new YT.Player('bgp',{width:200,height:200,videoId:bgId,playerVars:{playsinline:1},events:{onStateChange:e=>{if(e.data===0)bgNext()}}})}
 function bgSync(){const id=D.vids[cur]?D.vids[cur].id:'';let h=$('#bgh');
-if(!id){if(h)h.remove();bgId='';return}
-const sl=V=='watch'?$('#bgs'):null;
-if(!h){if(!sl)return;h=document.createElement('div');h.id='bgh';h.style.cssText='position:absolute;width:200px;height:200px;border-radius:12px;overflow:hidden;z-index:1;background:var(--sf)';document.body.appendChild(h)}
-if(bgId!=id){bgId=id;h.innerHTML='<iframe src="https://www.youtube.com/embed/'+id+'" width="200" height="200" style="border:0" allow="autoplay;encrypted-media" title="BGM"></iframe>'}
+if(!id){if(bgP){try{bgP.destroy()}catch(e){}bgP=null}if(h)h.remove();bgId='';return}
+const sl=V=='home'?$('#bgs'):null;
+if(!h){if(!sl)return;h=document.createElement('div');h.id='bgh';h.style.cssText='position:absolute;width:200px;height:200px;border-radius:12px;overflow:hidden;z-index:1;background:var(--sf)';document.body.appendChild(h);bgId=id;h.innerHTML='<div id="bgp"></div>';ytLoad(()=>bgMake(h))}
+else if(bgId!=id){bgId=id;if(bgP&&bgP.loadVideoById)bgP.loadVideoById(id);else{const f=h.querySelector('iframe');if(f)f.src='https://www.youtube.com/embed/'+id}}
 if(sl){const r=sl.getBoundingClientRect();h.style.left=(r.left+window.scrollX)+'px';h.style.top=(r.top+window.scrollY)+'px';h.style.pointerEvents=''}else{h.style.left='-400px';h.style.top='0px';h.style.pointerEvents='none'}}
 window.addEventListener('resize',()=>bgSync());
-function render(){const y=window.scrollY,same=lastV==V+tab;const n=['home','list','edit'].includes(V);
+let curInit=0,bgFrom='home';
+function render(){if(!curInit&&D.vids.length){curInit=1;cur=Math.random()*D.vids.length|0}const y=window.scrollY,same=lastV==V+tab;const n=['home','list','edit'].includes(V);
 const sp=V=='solve'&&$('#pt')?[$('#pt').scrollTop,$('#pb').scrollTop]:null;$('#m').className=n?'nv':V=='solve'?'sv':'';$('#m').innerHTML=VIEWS[V]()+(['home','list'].includes(V)?nav():'')+(sh?sheet():'');
 if(V=='solve'&&S.ph)$('#pt').style.flex='0 0 '+S.ph+'px';if(sp&&same){$('#pt').scrollTop=sp[0];$('#pb').scrollTop=sp[1]}lastV=V+tab;if(same)window.scrollTo(0,y);else window.scrollTo(0,0);bgSync();tick()}
 function tick(){if(V=='watch'&&D.run){const r=D.run,e=elapsed();let t,w,c='';
@@ -294,9 +299,9 @@ const push=(s,e,sec)=>{if(sec>=1)D.ses.push({s,e,sec:Math.floor(sec)})};
 function act(a,i,j){const r=D.run;msg='';
 if(a=='back'){if(V=='watch'&&r){if(r.mode=='run'){r.acc=elapsed();r.t0=0;r.mode='pause';sh='rec'}else if(r.mode=='break'){D.run=null;sh=null;V='home'}}
 else if(V=='solve'&&S&&!S.done&&!S.pv&&sh!='leave'){sh='leave'}
-else{if(V=='solve')recQ();sh=null;V=V=='solve'?(S.pv?'edit':'list'):V=='res'?'edit':V=='edit'?'list':(BK[V]||'home')}}
-else if(['home','list','set','exam','bgm','bk'].includes(a)){V=a;sh=null}
-else if(a=='start'){if(!D.run){D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};if(!$('#bgh'))cur=D.vids.length?Math.random()*D.vids.length|0:0}else if(D.run.mode=='pause'){D.run.t0=Date.now();D.run.mode='run'}V='watch'}
+else{if(V=='solve')recQ();sh=null;V=V=='solve'?(S.pv?'edit':'list'):V=='res'?'edit':V=='edit'?'list':V=='bgm'?bgFrom:(BK[V]||'home')}}
+else if(['home','list','set','exam','bgm','bk'].includes(a)){if(a=='bgm')bgFrom=V=='home'?'home':'set';V=a;sh=null}
+else if(a=='start'){if(!D.run){D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};}else if(D.run.mode=='pause'){D.run.t0=Date.now();D.run.mode='run'}V='watch'}
 else if(a=='resume'){if(r.mode=='break')D.run={st:Date.now(),acc:0,t0:Date.now(),mode:'run'};else{r.t0=Date.now();r.mode='run'}}
 else if(a=='brk'){push(r.st,Date.now(),elapsed());D.run={st:Date.now(),acc:0,t0:0,mode:'break',bs:Date.now()}}
 else if(a=='end'){r.acc=elapsed();r.t0=0;r.mode='pause';sh='rec'}
