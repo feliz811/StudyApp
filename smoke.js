@@ -79,7 +79,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.3.0_50'),'設定画面に「v0.3.0_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.3.1_50'),'設定画面に「v0.3.1_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -124,5 +124,58 @@ await p.evaluate(()=>{S=mkS(fq('old1').q,true);V='solve';render()});
 ok(!(await p.innerText('#pb')).includes('解答1'),'解答欄が1つの問題は、見出しなし(今までの見た目)');
 await p.evaluate(()=>{E={uid:D.tree[0].us[0].id,isNew:true,q:{id:'z',n:'z',lv:'基本',tg:'',tx:'',mats:[],parts:[blankAns()]}};V='edit';tab='q';sh='pick';render()});
 ok((await p.innerText('[data-a=madd][data-i=text] > div:first-child'))==='資料','資料の種類の名前が「資料」');
+
+// --- v0.3.1: 単位・見出し・下書き ---
+await p.evaluate(()=>{sh=null;V='list';render()});
+await p.evaluate(()=>{E={uid:D.tree[0].us[0].id,isNew:true,q:{id:'u1',n:'単位',lv:'基本',tg:'',tx:'t',mats:[{t:'trial',unit:'千円',rows:[{a:'現金',d:'100',c:''}],sum:true}],parts:[blankAns()]}};E.snap=eSnap();V='edit';tab='a';render()});
+await p.click('[data-a=shw][data-i=padd]');await p.click('[data-a=ptsel][data-i=number]');
+await p.evaluate(()=>{E.q.parts.splice(0,1);render()});
+ok(await p.evaluate(()=>E.q.parts[0].unit)==='円','数値の単位は初期「円」');
+await p.click('[data-a=pun]');
+ok((await p.$$eval('[data-a=usel]',e=>e.map(x=>x.dataset.i))).join('|')==='円|千円|百万円|％|個|回|年|か月|日|','単位の候補が並ぶ(単位なし含む)');
+await p.click('[data-a=usel][data-i=千円]');
+ok(await p.evaluate(()=>E.q.parts[0].unit)==='千円'&&(await p.innerText('main')).includes('千円'),'単位を選べる');
+await p.click('[data-a=pun]');await p.fill('[data-p="UI.uc"]','人');await p.click('[data-a=ucok]');
+ok(await p.evaluate(()=>E.q.parts[0].unit)==='人','単位をその他で自分で入力できる');
+await p.evaluate(()=>{E.q.parts[0].num='5';E.q.parts[0].h='';render()});
+await p.evaluate(()=>{S=mkS(E.q,true);V='solve';render()});
+ok((await p.innerText('#pb')).includes('人')&&!(await p.innerText('#pb')).includes('解答1'),'出題に単位が出る・見出し空なら何も出ない');
+await p.evaluate(()=>{E.q.parts[0].h='金額だけ';S=mkS(E.q,true);render()});
+tx=await p.innerText('#pb');ok(tx.includes('金額だけ')&&!tx.includes('解答1')&&!tx.includes('解答　'),'解答欄1つ: 見出しだけ表示(番号なし)');
+// 試算表
+await p.evaluate(()=>{V='edit';tab='a';E.q.parts=[blankAns()];render()});
+await p.click('[data-a=pty]');await p.click('[data-a=ptsel][data-i=trial]');
+ok(await p.evaluate(()=>E.q.parts[0].h)==='決算整理後残高試算表','形式を試算表にすると見出しの初期値が入る');
+await p.evaluate(()=>{S=mkS(E.q,true);V='solve';render()});
+ok((await p.innerText('#pb')).includes('決算整理後残高試算表')&&(await p.innerText('#pb')).includes('単位：円'),'試算表の出題: 見出しと「単位：円」(未指定は円)');
+await p.evaluate(()=>{V='edit';render()});await p.click('[data-a=trimp]');
+ok(await p.evaluate(()=>E.q.parts[0].tr.unit)==='千円','資料の試算表から取り込むと単位を引き継ぐ');
+await p.evaluate(()=>{S=mkS(E.q,true);V='solve';render()});
+ok((await p.innerText('#pb')).includes('単位：千円'),'取り込んだ解答欄の試算表に「単位：千円」');
+// 複数
+await p.evaluate(()=>{E.q.parts=[{...blankAns(),h:'決算整理仕訳'},{...blankAns(),t:'number',h:''}];S=mkS(E.q,true);V='solve';render()});
+tx=await p.innerText('#pb');ok(tx.includes('解答1')&&tx.includes('決算整理仕訳')&&tx.includes('解答2')&&(tx.match(/数値/g)||[]).length>=1,'複数: 見出しありはタグなし・見出し空の欄だけ形式タグ');
+// 資料の単位の表示
+await p.evaluate(()=>{V='edit';tab='q';render()});
+// 下書き
+await p.evaluate(()=>{D.drafts=[];sh=null;V='list';mg=true;render()});
+await p.click('[data-a=qnew]');
+ok(await p.evaluate(()=>D.drafts.length)===0,'何も入力していない新規は下書きに残らない');
+await p.fill('[data-p="E.q.n"]','下書きテスト');await p.waitForTimeout(400);
+ok(await p.evaluate(()=>D.drafts.length)===1&&(await p.innerText('main')).includes('下書きを自動保存しました'),'入力すると自動で下書きに保存され、時刻が出る');
+await p.click('[data-a=back]');
+ok((await p.innerText('body')).includes('入力中の内容があります'),'入力中に戻ると確認が出る');
+await p.click('[data-a=dkeep]');await p.waitForTimeout(200);
+tx=await p.innerText('main');ok(tx.includes('下書き')&&tx.includes('1 / 10件'),'下書きに残して戻ると、一覧に「下書き 1 / 10件」');
+await p.click('[data-a=dr]');ok((await p.innerText('main')).includes('下書きテスト'),'下書き一覧に表示される');
+await p.click('[data-a=dopen]');
+ok(await p.evaluate(()=>E.q.n)==='下書きテスト'&&await p.evaluate(()=>V)==='edit','タップで続きから作れる');
+await p.click('[data-a=back]');await p.click('[data-a=ddrop]');ok(await p.evaluate(()=>D.drafts.length)===0,'破棄して戻ると下書きから消える');
+await p.evaluate(()=>{D.drafts=Array.from({length:10},(_,i)=>({id:'d'+i,uid:D.tree[0].us[0].id,isNew:true,q:{id:'dq'+i,n:'下'+i,lv:'基本',tx:'',mats:[],parts:[blankAns()]},tab:'q',t:Date.now()-i*1000,snap:'x'}));V='list';sh=null;mg=true;render()});
+await p.click('[data-a=qnew]');ok((await p.innerText('body')).includes('下書きがいっぱいです')&&await p.evaluate(()=>V)==='list','10件のとき新規作成は「下書きがいっぱいです」');
+await p.click('.sh [data-a=dr]');await p.click('[data-a=ddel]');await p.click('[data-a=ddy]');
+ok(await p.evaluate(()=>D.drafts.length)===9,'ゴミ箱で下書きを削除できる');
+ok(await p.evaluate(()=>!!pay().drafts),'下書きがバックアップに含まれる');
+await p.evaluate(()=>{D.drafts=[];V='list';sh=null;E=null;render()});
 ok(errs.length==0,'JSエラーなし '+errs.join(' / '));
 await b.close();srv.close()})();

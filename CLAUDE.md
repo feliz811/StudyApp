@@ -30,4 +30,4 @@
 - トークンは絶対にコード・バックアップ・ログに入れない(D.gh は pay() に含めない)。
 - smoke.js は GitHub をモックして、接続・保存・復元・ファイル・自動バックアップまで検証する。
 - v0.2.1: 版番号(rev)による上書き防止。backup.json は {app,ver,rev,at,data}。
-- v0.3.0: 問題の解答は q.parts[](旧 q.ans)。編集は partEd()、出題は solPart()、結果は resPart()/resHtml()。状態は S.ps[i]、パスは 'E.q.parts.i...' / 'S.ps.i...'。旧データは mig() で変換。
+- v0.3.1: 単位・見出し・試算表の単位・下書き(自動保存10件)を追加。v0.3.0: 問題の解答は q.parts[](旧 q.ans)。編集は partEd()、出題は solPart()、結果は resPart()/resHtml()。状態は S.ps[i]、パスは 'E.q.parts.i...' / 'S.ps.i...'。旧データは mig() で変換。
