@@ -68,3 +68,6 @@ body:has(main.sv){overflow:hidden}
 .tag{flex:none;box-sizing:border-box;width:74px;text-align:left;font-size:11px;line-height:1;padding:5px 9px;border-radius:10px;white-space:nowrap;background:var(--sf);color:var(--gr)}
 .tag.ap{background:var(--opb);color:var(--bl)}
 .tag i{font-style:normal;margin:0 4px}.tag b{display:inline-block;width:15px;text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
+
+/* 見出しの固定(v0.5.11・テスト) */
+.stk{position:sticky;top:0;z-index:4;background:var(--bg);margin:-12px -24px 0;padding:12px 24px 6px}

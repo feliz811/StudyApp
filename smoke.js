@@ -85,7 +85,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.1_50'),'設定画面に「v0.5.1_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.1a_50'),'設定画面に「v0.5.1a_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -251,5 +251,14 @@ ok(await p.locator('.tag').count()>=1&&await p.locator('svg[aria-label=前回正
 await p.evaluate(()=>{mg=true;render()});
 ok(await p.locator('.tag').count()===0&&await p.locator('svg[aria-label=前回正解]').count()===0,'管理画面: 基本/応用・目安時間・前回の結果は非表示');
 await p.evaluate(()=>{mg=false;D.hs=[];render()});
+// ---- v0.5.1a 見出しの固定(テスト) ----
+await p.evaluate(()=>{V='home';sh=null;render()});
+ok(await p.evaluate(()=>getComputedStyle(document.querySelector('.stk')).position)==='sticky','見出し(ホーム)が固定される');
+await p.evaluate(()=>{V='list';render()});ok(await p.locator('.stk').count()===1,'見出し(問題一覧)が固定される');
+await p.evaluate(()=>{V='an';render()});ok(await p.locator('.stk').count()===1,'見出し(分析)が固定される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('見出しを固定（テスト）'),'設定に固定の切り替えがある');
+await p.click('[data-a=tg][data-i="D.stk"]');ok(await p.evaluate(()=>D.stk)===false,'切り替えで固定をオフにできる');
+await p.evaluate(()=>{V='home';render()});ok(await p.locator('.stk').count()===0,'オフのとき見出しは固定されない');
+await p.evaluate(()=>{D.stk=true;V='list';render()});
 ok(errs.length==0,'JSエラーなし '+errs.join(' / '));
 await b.close();srv.close()})();
