@@ -51,3 +51,15 @@ body:has(main.sv){overflow:hidden}
 
 /* iOS26: 全画面の透明な固定層があると、上端のぼかしが出ない(v0.3.4) */
 #bxo{position:fixed;inset:0;background:rgba(0,0,0,.004);pointer-events:none;z-index:1}
+
+/* 分析・目標ダイヤル(v0.4.0) */
+.ar{display:flex;align-items:center;gap:8px;width:100%;min-height:56px;text-align:left;padding:6px 0;border-bottom:1px solid var(--ln)}
+.ell{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pb{height:5px;border-radius:3px;background:var(--ln);margin-top:5px}.pb i{display:block;height:100%;border-radius:3px}
+.dl{max-height:calc(100dvh - 600px);min-height:150px;overflow-y:auto}
+.tn{font-variant-numeric:tabular-nums}
+.dial{position:relative;display:flex;justify-content:center;height:144px;margin-top:8px}
+.db{position:absolute;left:0;right:0;top:48px;height:48px;border-radius:12px;background:var(--ln)}
+.dc{position:relative;width:50%;height:144px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent)}
+.dc::-webkit-scrollbar{display:none}
+.dc>div{height:48px;line-height:48px;text-align:center;scroll-snap-align:center;font-size:17px}.dc b{font-size:24px;font-weight:600}.dc .sp{scroll-snap-align:none}
