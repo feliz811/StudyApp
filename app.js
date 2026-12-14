@@ -7,7 +7,7 @@ const DB=(()=>{
   return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k))};
 })();
 
-const K='bk1',VER='0.4.2',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const K='bk1',VER='0.5.0',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blankAns=()=>({t:'journal',h:'',unit:'円',multi:false,opts:[{x:'',ok:true},{x:'',ok:false},{x:'',ok:false}],j:{d:[{a:'',v:''}],c:[{a:'',v:''}]},num:'',ta:'',td:[{a:'',v:''},{a:'',v:''}],tc:[{a:'',v:''}],tr:{rows:[{a:'',d:'',c:''}],sum:false}});
 const Q=(n,lv,tg,tx,mats,ans)=>({id:uid(),n,lv,tg,tx,mats,parts:[{...blankAns(),...ans}]});
@@ -21,7 +21,7 @@ Q('I-6 決算整理後残高試算表','応用','10','決算整理事項にも�
 {a:'現金',d:'120000',c:'',aa:false,ad:false,ac:false},{a:'売掛金',d:'300000',c:'',aa:false,ad:false,ac:false},{a:'繰越商品',d:'50000',c:'',aa:false,ad:true,ac:false},{a:'買掛金',d:'',c:'180000',aa:false,ad:false,ac:false},{a:'貸倒引当金',d:'',c:'6000',aa:true,ad:false,ac:true},{a:'資本金',d:'',c:'230000',aa:false,ad:false,ac:false},{a:'売上',d:'',c:'900000',aa:false,ad:false,ac:false},{a:'仕入',d:'840000',c:'',aa:false,ad:true,ac:false},{a:'貸倒引当金繰入',d:'6000',c:'',aa:true,ad:true,ac:false}]}})
 ]}]});
 let D={exam:{n:'',d:''},theme:'dark',vids:[],ses:[],run:null,tree:null,seedV:0,hs:[],ex:{},calc:[]},V='home',cur=0,msg='';
-let UI={pm:false,co:{},at:'u',wo:'n',tp:'7',td:0,aq:'',gh:4,gm:0},E=null,S=null,NM=null,MT=null,mg=false,tab='q',ri=0,sh=null,lastV='';
+let UI={pm:false,op:{},at:'u',wo:'n',tp:'7',td:0,aq:'',gh:4,gm:0},E=null,S=null,NM=null,MT=null,mg=false,tab='q',ri=0,sh=null,lastV='';
 const BK={dr:'list',watch:'home',set:'home',exam:'set',bgm:'set',bk:'set',ghs:'bk',aq:'an'};
 let svT=null;
 const flush=()=>{clearTimeout(svT);svT=null;DB.put('D',D).catch(()=>{msg='保存に失敗しました。空き容量を確認してください';render()})};
@@ -29,7 +29,7 @@ const save=()=>{clearTimeout(svT);svT=setTimeout(flush,250)};
 addEventListener('visibilitychange',()=>{if(document.hidden&&svT)flush();if(!document.hidden)setTimeout(()=>{try{ghAuto()}catch(e){}},1500)});addEventListener('pagehide',()=>{if(svT)flush()});
 async function boot(){let sv=null;try{sv=await DB.get('D')}catch(e){}
 if(!sv){try{sv=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}}
-D={...D,...(sv||{})};if(!D.tree)D.tree=[];if(D.seedV!==2){D.tree.push(sample());D.seedV=2}mig();D.hs=D.hs||[];D.ex=D.ex||{};D.calc=D.calc||[];D.gh={repo:'',tok:'',auto:true,last:0,sig:'',err:'',try:0,rev:0,...(D.gh||{})};
+D={...D,...(sv||{})};if(!D.tree)D.tree=[];if(D.seedV!==2){D.tree.push(sample());D.seedV=2}mig();D.hs=D.hs||[];D.ex=D.ex||{};D.eo=D.eo||{};D.calc=D.calc||[];D.gh={repo:'',tok:'',auto:true,last:0,sig:'',err:'',try:0,rev:0,...(D.gh||{})};
 if(!sv)flush();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 theme();render();setInterval(tick,1000);setTimeout(ghAuto,3000)}
@@ -133,10 +133,11 @@ const nav=()=>`<nav class="nav">${[['home','ホーム','M3 11l9-8 9 8v10H3z'],['
 /* ---- 問題一覧 ---- */
 const dots=b=>b?`<button data-a="menu" data-i="${b[0]}" data-j="${b[1]}" class="ic" aria-label="操作メニュー" style="font-size:22px;color:var(--gr)">⋯</button>`:'';
 function list(){let h=`<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:28px">問題一覧</h1><button data-a="mg" class="bl" style="height:44px;padding:0 4px;font-size:16px">${mg?'完了':'管理'}</button></div>${D.drafts.length?`<button data-a="dr" style="display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:14px;background:var(--sf);margin-top:6px;text-align:left"><span style="flex:1;font-size:15px">下書き</span><span class="g" style="font-size:13px">${D.drafts.length} / ${DMAX}件</span><span class="g">›</span></button>`:''}<div style="margin-top:12px">`;
-const hd=(id,pad,t,c,k)=>`<div class="row" style="padding-left:${pad}px"><button data-a="tgl" data-i="${id}" style="flex:1;display:flex;align-items:center;gap:10px;min-height:64px;text-align:left"><span class="g" style="width:14px">${D.ex[id]?'›':'⌄'}</span><span style="flex:1;font-size:17px">${esc(t)}</span><span class="g" style="font-size:14px">${c}問</span></button>${mg?dots([k,id]):''}</div>`;
+const hd=(id,pad,t,c,k)=>`<div class="row" style="padding-left:${pad}px"><button data-a="tgl" data-i="${id}" data-j="${k}" style="flex:1;display:flex;align-items:center;gap:10px;min-height:64px;text-align:left"><span class="g" style="width:14px">${k=='u'?(D.eo[id]?'⌄':'›'):(D.ex[id]?'›':'⌄')}</span><span style="flex:1;font-size:17px">${esc(t)}</span><span class="g" style="font-size:14px">${c}問</span></button>${mg?dots([k,id]):''}</div>`;
 D.tree.forEach(m=>{h+=hd(m.id,0,m.n,nq(m),'m');if(D.ex[m.id])return;
-m.us.forEach(u=>{h+=hd(u.id,16,u.n,u.qs.length,'u');if(D.ex[u.id])return;
-u.qs.forEach(q=>{const l=lastOf(q.id);h+=`<div class="row" style="padding-left:44px"><button data-a="${mg?'menu':'solve'}" data-i="${mg?'q':q.id}" data-j="${q.id}" style="flex:1;min-height:56px;text-align:left;display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(q.n)}</span>${l?`<span class="${l.ok?'gn':'g'}" style="font-size:14px">${l.ok?'✓ 正解':'× 不正解'}</span>`:''}</button>${mg?dots(['q',q.id]):''}</div>`});
+m.us.forEach(u=>{h+=hd(u.id,16,u.n,u.qs.length,'u');if(!D.eo[u.id])return;
+u.qs.forEach(q=>{const l=lastOf(q.id),g=+q.tg,ic=l?(l.ok?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gn)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="前回正解" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.4" stroke-linecap="round" aria-label="前回不正解" style="flex:none"><path d="M6 6l12 12M18 6L6 18"/></svg>'):'<span style="width:18px;flex:none"></span>';
+h+=`<div class="row" style="padding-left:44px"><button data-a="${mg?'menu':'solve'}" data-i="${mg?'q':q.id}" data-j="${q.id}" style="flex:1;min-width:0;min-height:56px;text-align:left;display:flex;gap:8px;align-items:center">${ic}<span class="ell" style="flex:1;min-width:0">${esc(q.n)}</span><span class="tag ${q.lv=='応用'?'ap':''}">${esc(q.lv||'基本')}${g?`<i>/</i><b>${g}</b>分`:''}</span></button>${mg?dots(['q',q.id]):''}</div>`});
 if(mg)h+=`<button data-a="qnew" data-i="${u.id}" class="lk" style="margin:6px 0 6px 44px">＋ 問題を追加</button><br>`});
 if(mg)h+=`<button data-a="newu" data-i="${m.id}" class="lk" style="margin:6px 0 6px 16px">＋ 単元を追加</button><br>`});
 if(mg)h+=`<button data-a="newm" class="lk" style="margin-top:8px">＋ 教材を追加</button>`;
@@ -363,10 +364,11 @@ const rtF=q=>{const g=+q.tg;if(!g)return null;const h=hsOf(q.id);return h.length
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const pcn=v=>Math.round(v*100),col=v=>v>=80?'var(--gn)':v>=60?'var(--bl)':'#f87171';
 const teiAvg=qs=>pcn(avg(qs.map(teiF))||0),rtAvg=qs=>{const v=avg(qs.map(rtF).filter(x=>x!=null));return v==null?null:pcn(v)};
-const trow=(id,nm,qs,lv)=>{const pc=teiAvg(qs),rt=rtAvg(qs),c=col(pc),op=!UI.co[id];return `<button data-a="aco" data-i="${id}" class="ar" style="padding-left:${lv*18}px"><span class="g" style="width:14px;font-size:12px;flex:none">${op?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="ell" style="font-size:${lv?16:17}px;${lv?'':'font-weight:700'}">${esc(nm)}</div><div class="g" style="font-size:12px">目安比 ${rt==null?'–':rt+'%'}</div><div class="pb"><i style="width:${Math.min(100,pc)}%;background:${c}"></i></div></div><span class="tn" style="color:${c};font-weight:700;font-size:16px">${pc}%</span><span style="width:10px"></span></button>`};
+const isOp=(id,lv)=>UI.op[id]??(lv==0);
+const trow=(id,nm,qs,lv)=>{const pc=teiAvg(qs),rt=rtAvg(qs),c=col(pc),op=isOp(id,lv);return `<button data-a="aco" data-i="${id}" data-j="${lv}" class="ar" style="padding-left:${lv*18}px"><span class="g" style="width:14px;font-size:12px;flex:none">${op?'▾':'▸'}</span><div style="flex:1;min-width:0"><div class="ell" style="font-size:${lv?16:17}px;${lv?'':'font-weight:700'}">${esc(nm)}</div><div class="g" style="font-size:12px">目安比 ${rt==null?'–':rt+'%'}</div><div class="pb"><i style="width:${Math.min(100,pc)}%;background:${c}"></i></div></div><span class="tn" style="color:${c};font-weight:700;font-size:16px">${pc}%</span><span style="width:10px"></span></button>`};
 const qrow=q=>{const h=hsOf(q.id).length,pc=pcn(teiF(q));return `<button data-a="aq" data-i="${q.id}" class="ar" style="padding-left:36px"><div class="ell" style="flex:1;font-size:15px">${esc(q.n)}</div>${h?`<span class="tn" style="color:${col(pc)};font-weight:700">${pc}%</span>`:'<span class="g" style="font-size:13px">未解答</span>'}<span class="g" style="width:10px;text-align:right">›</span></button>`};
 function anU(){const qs=allQ().map(x=>x.q),ids=new Set(qs.map(q=>q.id)),n=D.hs.filter(h=>ids.has(h.q)).length,pc=teiAvg(qs),rt=rtAvg(qs),st=(l,v,c)=>`<div style="flex:1"><div class="g" style="font-size:12px">${l}</div><div class="tn" style="font-size:22px;font-weight:700;${c?'color:'+c:''}">${v}</div></div>`;
-return `<div style="display:flex;margin:16px 0 8px">${st('解答数',n+'回')}${st('定着度',pc+'%',col(pc))}${st('目安比',rt==null?'–':rt+'%')}</div>`+(D.tree.length?D.tree.map(m=>{const mo=!UI.co[m.id];return trow(m.id,m.n,m.us.flatMap(u=>u.qs),0)+(mo?m.us.map(u=>trow(u.id,u.n,u.qs,1)+(UI.co[u.id]?'':u.qs.map(qrow).join(''))).join(''):'')}).join(''):'<div class="g" style="margin-top:24px">問題がまだありません</div>')}
+return `<div style="display:flex;margin:16px 0 8px">${st('解答数',n+'回')}${st('定着度',pc+'%',col(pc))}${st('目安比',rt==null?'–':rt+'%')}</div>`+(D.tree.length?D.tree.map(m=>{const mo=isOp(m.id,0);return trow(m.id,m.n,m.us.flatMap(u=>u.qs),0)+(mo?m.us.map(u=>trow(u.id,u.n,u.qs,1)+(isOp(u.id,1)?u.qs.map(qrow).join(''):'')).join(''):'')}).join(''):'<div class="g" style="margin-top:24px">問題がまだありません</div>')}
 function anW(){const r=allQ().map(x=>({...x,h:hsOf(x.q.id)})).filter(x=>x.h.length&&r4(x.q.id)<.5).map(x=>{const ng=x.h.filter(y=>!y.ok);return{...x,ng:ng.length,ok:x.h.length-ng.length,lw:ng.length?ng[ng.length-1].t:0,ll:x.h[x.h.length-1].t}});
 const rc=UI.wo=='r';r.sort((a,b)=>rc?b.lw-a.lw:b.ng-a.ng||b.lw-a.lw);
 return seg('UI.wo',UI.wo,[['n','不正解が多い順'],['r','最近不正解の順']]).replace('class="sg"','class="sg" style="margin-top:12px"')+(r.length?r.map(x=>`<button data-a="aq" data-i="${x.q.id}" class="ar"><div style="flex:1;min-width:0"><div class="ell" style="font-weight:700;font-size:16px">${esc(x.q.n)}</div><div class="g ell" style="font-size:12px">${esc(x.m.n)} ＞ ${esc(x.u.n)}</div><div class="g" style="font-size:12px">${rc?'最後に不正解':'最後に解いた日'} ${dago(dsince(rc?x.lw:x.ll))}</div></div><div style="text-align:right;font-size:13px"><div style="color:#f87171">不正解 ${x.ng}回</div><div class="g">正解 ${x.ok}回</div></div><span class="g" style="width:10px;text-align:right">›</span></button>`).join(''):'<div class="g" style="margin-top:24px">苦手な問題はありません</div>')}
@@ -435,7 +437,7 @@ else if(a=='end'){r.acc=elapsed();r.t0=0;r.mode='pause';sh='rec'}
 else if(a=='rcx'){r.t0=Date.now();r.mode='run';sh=null}
 else if(a=='recok'){push(r.st,Date.now(),r.acc);D.run=null;sh=null;V='home'}
 else if(a=='recno'){D.run=null;sh=null;V='home'}
-else if(a=='aco')UI.co[i]=!UI.co[i];
+else if(a=='aco')UI.op[i]=!isOp(i,+j);
 else if(a=='aq'){UI.aq=i;V='aq';sh=null}
 else if(a=='aqs'){const x=fq(UI.aq);if(x){S=mkS(x.q,false);S.from='aq';V='solve'}}
 else if(a=='atd')UI.td=+i;
@@ -449,7 +451,7 @@ else if(a=='del')D.vids.splice(+i,1);
 else if(a=='up'&&+i>0)[D.vids[i-1],D.vids[i]]=[D.vids[i],D.vids[i-1]];
 else if(a=='gnow')ghBackup();else if(a=='cfo'){sh=null;ghBackup(true)}else if(a=='cfr'){sh=null;ghRestoreAsk()}else if(a=='grest')ghRestoreAsk();else if(a=='gsave')ghSave();else if(a=='fex')fExport();else if(a=='fim')fImport();else if(a=='rest2')applyRestore();
 /* 問題一覧 */
-else if(a=='tgl')D.ex[i]=!D.ex[i];
+else if(a=='tgl'){if(j=='u')D.eo[i]=!D.eo[i];else D.ex[i]=!D.ex[i]}
 else if(a=='mg')mg=!mg;
 else if(a=='shx')sh=null;
 else if(a=='acc'){AP=i;const cv=getP(i),g=AG.find(x=>x[1].split(',').includes(cv));AF=g?g[0]:'すべて';sh='acc'}

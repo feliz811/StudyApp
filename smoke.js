@@ -11,7 +11,13 @@ const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto(url);await p.waitForSelector('[data-a=list]');
 ok(true,'起動');
 await p.click('[data-a=list]');
+ok(await p.locator('button[data-a=solve]').count()===0&&await p.locator('[data-a=tgl][data-j=u]').count()>=1,'問題一覧: 初期表示は単元が閉じ、小問は隠れる(v0.5.0)');
+await p.click('[data-a=tgl][data-j=u]');
 ok(await p.locator('button[data-a=solve]').count()>=6,'サンプル問題が6問ある');
+ok(await p.locator('.tag').count()>=6&&(await p.locator('.tag').first().innerText()).startsWith('基本/'),'小問に「基本/目安分」のタグが出る');
+await p.evaluate(()=>{const q=D.tree[0].us[0].qs;D.hs.push({q:q[0].id,t:Date.now(),ok:true,sec:5},{q:q[1].id,t:Date.now(),ok:false,sec:5});render()});
+ok(await p.locator('svg[aria-label=前回正解]').count()===1&&await p.locator('svg[aria-label=前回不正解]').count()===1,'前回の結果が✓/×で出る(未解答は空欄)');
+await p.evaluate(()=>{D.hs=[];render()});
 // 仕訳を解く
 await p.click('button[data-a=solve]:has-text("I-1")');
 const accs=await p.$$('[data-a=acc]');await accs[0].click();await p.click('[data-a=accp][data-j="仕入"]');
@@ -24,7 +30,7 @@ await p.click('[data-a=back]');
 // 保存の確認(リロード後も残る)
 await p.waitForTimeout(600);await p.reload();await p.waitForSelector('[data-a=list]');
 await p.click('[data-a=list]');
-ok((await p.innerText('main')).includes('正解'),'リロード後も解答履歴が残る(IndexedDB)');
+ok(await p.locator('svg[aria-label=前回正解]').count()>=1,'リロード後も解答履歴・開閉状態が残る(IndexedDB)');
 const sw=await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return !!r});
 ok(sw,'Service Worker が登録される');
 
@@ -79,7 +85,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.4.2_50'),'設定画面に「v0.4.2_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.0_50'),'設定画面に「v0.5.0_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -188,6 +194,8 @@ await p.click('.nav [data-a=an]');
 ok((await p.innerText('main')).includes('分析')&&await p.evaluate(()=>V)==='an','分析タブが開く');
 ok(await p.evaluate(()=>{const q=D.tree[0].us[0].qs;return [0,1,2,3].map(i=>pcn(teiF(q[i]))).join(',')})==='75,0,60,0','定着度: 直近4回の正答率×時間係数(75,0,60,0)');
 ok(await p.evaluate(()=>tco(3)+','+tco(7)+','+tco(14)+','+tco(30)+','+tco(31))==='1,0.9,0.75,0.6,0.4','時間係数の境界(3/7/14/30/31日)');
+ok(!(await p.innerText('main')).includes('I-1 仕入の仕訳')&&(await p.innerText('main')).includes('I 出題画面の確認'),'分析(単元): 初期表示は単元が閉じ、小問は隠れる(v0.5.0)');
+await p.click('.ar:has-text("I 出題画面の確認")');
 ok((await p.innerText('main')).includes('未解答'),'未解答の小問は「未解答」と表示');
 await p.click('.ar:has-text("サンプル問題") >> nth=0');
 ok(!(await p.innerText('main')).includes('I-1 仕入の仕訳'),'教材を閉じると中身が隠れる');

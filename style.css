@@ -63,3 +63,8 @@ body:has(main.sv){overflow:hidden}
 .dc{position:relative;width:50%;height:144px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent)}
 .dc::-webkit-scrollbar{display:none}
 .dc>div{height:48px;line-height:48px;text-align:center;scroll-snap-align:center;font-size:17px}.dc b{font-size:24px;font-weight:600}.dc .sp{scroll-snap-align:none}
+
+/* 問題一覧の基本/応用タグ(v0.5.0) */
+.tag{flex:none;box-sizing:border-box;width:74px;text-align:left;font-size:11px;line-height:1;padding:5px 9px;border-radius:10px;white-space:nowrap;background:var(--sf);color:var(--gr)}
+.tag.ap{background:var(--opb);color:var(--bl)}
+.tag i{font-style:normal;margin:0 4px}.tag b{display:inline-block;width:15px;text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
