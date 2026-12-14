@@ -85,7 +85,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.0_50'),'設定画面に「v0.5.0_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.1_50'),'設定画面に「v0.5.1_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -237,5 +237,19 @@ ok(await p.evaluate(()=>UI.gh+':'+UI.gm)==='0:30','0時間0分は選べない(30
 await p.click('.sh [data-a=shx]');ok(await p.evaluate(()=>D.goal)===390,'閉じるでは変更されない');
 ok(await p.evaluate(()=>pay().goal)===390,'目標がバックアップに含まれる');
 await p.evaluate(()=>{D.goal=240;V='list';sh=null;render()});
+// ---- v0.5.1 資料の見出し・管理画面の表示 ----
+await p.evaluate(()=>{const x=allQ()[0];E={uid:x.u.id,isNew:false,q:clone(x.q)};E.q.mats=[];E.snap=eSnap();act('madd','trial');act('madd','text');ri=0;V='res';sh=null;render()});
+ok(await p.evaluate(()=>E.q.mats[0].h)==='決算整理前残高試算表','資料の試算表: 見出しの初期値は「決算整理前残高試算表」');
+ok(await p.locator('[data-p="E.q.mats.0.h"]').inputValue()==='決算整理前残高試算表','資料作成画面に見出し欄(任意)が出る');
+await p.fill('[data-p="E.q.mats.0.h"]','決算整理前残高試算表（A社）');
+ok(await p.evaluate(()=>matHtml(E.q.mats[0]).includes('決算整理前残高試算表（A社）')),'入力した見出しが資料に表示される');
+ok(await p.evaluate(()=>matHtml(E.q.mats[1]).includes('文章')&&E.q.mats[1].h===undefined),'文章の見出しは任意(未入力は「文章」を表示)');
+await p.evaluate(()=>{E.q.mats[1].h='問題文の補足';});
+ok(await p.evaluate(()=>matHtml(E.q.mats[1]).includes('問題文の補足')&&!matHtml(E.q.mats[1]).includes('>文章<')),'文章にも任意の見出しを付けられる');
+await p.evaluate(()=>{E=null;V='list';sh=null;mg=false;const q=allQ()[0].q;D.hs=[{q:q.id,t:Date.now(),ok:true,sec:5}];render()});
+ok(await p.locator('.tag').count()>=1&&await p.locator('svg[aria-label=前回正解]').count()===1,'通常の問題一覧: タグと前回の結果が出る');
+await p.evaluate(()=>{mg=true;render()});
+ok(await p.locator('.tag').count()===0&&await p.locator('svg[aria-label=前回正解]').count()===0,'管理画面: 基本/応用・目安時間・前回の結果は非表示');
+await p.evaluate(()=>{mg=false;D.hs=[];render()});
 ok(errs.length==0,'JSエラーなし '+errs.join(' / '));
 await b.close();srv.close()})();
