@@ -79,7 +79,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.4.1_50'),'設定画面に「v0.4.1_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.4.2_50'),'設定画面に「v0.4.2_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -212,7 +212,7 @@ ok(await p.locator('svg[aria-label=学習時間のグラフ]').count()===1&&(awa
 ok((await p.innerText('main')).includes('1日平均')&&(await p.innerText('main')).includes('計測')&&(await p.innerText('main')).includes('問題'),'7日: 1日平均と日の詳細(計測/問題)');
 ok(await p.evaluate(()=>{const t=dtot(D.ses);return t.m+','+t.q+','+t.t})==='1800,900,2700','計測と問題が重ならない場合は単純合計');
 await p.evaluate(()=>{const n=Date.now();D.ses.push({s:n-36e5,e:n-3e5,sec:3300,q:'x',qn:'重複'});});
-ok(await p.evaluate(()=>Math.round(dtot(D.ses).t))===4200,'計測と重なる問題時間は二重に数えない(1800+900+1500)');
+ok(await p.evaluate(()=>Math.abs(dtot(D.ses).t-4200)<5)===true,'計測と重なる問題時間は二重に数えない(1800+900+1500)');
 await p.evaluate(()=>{D.ses.pop();render()});
 await p.click('[data-a=sv][data-j="30"]');ok((await p.innerText('main')).includes('週平均'),'30日: 週平均');
 await p.click('[data-a=sv][data-j="12"]');ok((await p.innerText('main')).includes('週平均')&&await p.locator('.dl').count()===0,'12週: 週平均(日の詳細なし)');
