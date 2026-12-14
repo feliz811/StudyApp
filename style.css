@@ -1,6 +1,7 @@
 :root{--bg:#101114;--tx:#f2f3f5;--gr:#a5a9b1;--ln:#26282d;--bl:#6ea8ff;--gn:#4ade80;--sf:#1a1c21;--onb:#08111f;--pn:#16181d;--lt:#3a3e46;--opb:#1f2a44;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light]{--bg:#fff;--tx:#14161a;--gr:#5c616b;--ln:#e3e5e9;--bl:#1f6fe0;--gn:#16a34a;--sf:#f1f2f5;--onb:#fff;--pn:#e8eaee;--lt:#c9ccd3;--opb:#dce8ff;color-scheme:light}
 html{height:100%}*{box-sizing:border-box}
+html,body{overscroll-behavior-y:none}
 body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:16px -apple-system,'Hiragino Sans',sans-serif}
 main{max-width:1100px;margin:0 auto;padding:24px 24px 40px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
