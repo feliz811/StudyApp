@@ -85,7 +85,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.1c_50'),'設定画面に「v0.5.1c_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.1d_50'),'設定画面に「v0.5.1d_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -260,5 +260,15 @@ await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes
 await p.click('[data-a=tg][data-i="D.stk"]');ok(await p.evaluate(()=>D.stk)===false,'切り替えで固定をオフにできる');
 await p.evaluate(()=>{V='home';render()});ok(await p.locator('.stk').count()===0,'オフのとき見出しは固定されない');
 await p.evaluate(()=>{D.stk=true;V='list';render()});
+// ---- v0.5.1d 見出し位置・問題管理 ----
+await p.evaluate(()=>{mg=false;V='list';sh=null;render()});
+ok((await p.innerText('.stk h1'))==='問題一覧','通常の問題一覧の見出しは「問題一覧」');
+await p.evaluate(()=>{mg=true;render()});
+ok((await p.innerText('.stk h1'))==='問題管理','管理モードの見出しは「問題管理」');
+await p.evaluate(()=>{mg=false;render()});
+const tp=async v=>{await p.evaluate(v=>{V=v;sh=null;render()},v);return p.evaluate(()=>{const h=document.querySelector('.stk h1'),r=document.createRange();r.selectNodeContents(h.firstChild);const q=r.getBoundingClientRect();return Math.round(q.top*10)+'/'+Math.round(q.left*10)})};
+const tH=await tp('home'),tL=await tp('list'),tA=await tp('an');
+ok(tH===tA&&tL===tA,'ホーム・問題一覧・分析の見出し文字が同じ座標('+tH+','+tL+','+tA+')');
+await p.evaluate(()=>{V='list';render()});
 ok(errs.length==0,'JSエラーなし '+errs.join(' / '));
 await b.close();srv.close()})();
