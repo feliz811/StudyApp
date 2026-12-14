@@ -56,8 +56,8 @@ body:has(main.sv){overflow:hidden}
 .ar{display:flex;align-items:center;gap:8px;width:100%;min-height:56px;text-align:left;padding:6px 0;border-bottom:1px solid var(--ln)}
 .ell{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pb{height:5px;border-radius:3px;background:var(--ln);margin-top:5px}.pb i{display:block;height:100%;border-radius:3px}
-.dl{max-height:calc(100dvh - 600px);min-height:150px;overflow-y:auto}
-.tn{font-variant-numeric:tabular-nums}
+.dl{max-height:calc(100dvh - 600px);min-height:150px;overflow-x:hidden;overflow-y:auto;overscroll-behavior-x:none;touch-action:pan-y}
+.tn{font-variant-numeric:tabular-nums}.tn.g,.tn{font-family:inherit}
 .dial{position:relative;display:flex;justify-content:center;height:144px;margin-top:8px}
 .db{position:absolute;left:0;right:0;top:48px;height:48px;border-radius:12px;background:var(--ln)}
 .dc{position:relative;width:50%;height:144px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent)}
