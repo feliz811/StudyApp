@@ -20,9 +20,9 @@ ok(await p.locator('svg[aria-label=前回正解]').count()===1&&await p.locator(
 await p.evaluate(()=>{D.hs=[];render()});
 // 仕訳を解く
 await p.click('button[data-a=solve]:has-text("I-1")');
-const accs=await p.$$('[data-a=acc]');await accs[0].click();await p.click('[data-a=accp][data-j="仕入"]');
+const accs=await p.$$('[data-a=acc]');await accs[0].click();await p.click('[data-a=afl][data-i="費用"]');await p.click('[data-a=accp][data-j="仕入"]');
 await p.click('[data-a=calc]');for(const k of ['4','5','0','0','0','0'])await p.click('[data-a=ck2][data-j="'+k+'"]');await p.click('[data-a=ck2][data-j=ok]');
-const a2=await p.$$('[data-a=acc]');await a2[1].click();await p.click('[data-a=accp][data-j="買掛金"]');
+const a2=await p.$$('[data-a=acc]');await a2[1].click();await p.click('[data-a=afl][data-i="負債"]');await p.click('[data-a=accp][data-j="買掛金"]');
 const cs=await p.$$('[data-a=calc]');await cs[1].click();for(const k of ['4','5','0','0','0','0'])await p.click('[data-a=ck2][data-j="'+k+'"]');await p.click('[data-a=ck2][data-j=ok]');
 await p.click('[data-a=chk]');
 ok((await p.innerText('.hd2')).includes('結果')&&(await p.innerText('#pb')).includes('正解'),'仕訳の答え合わせが正解になる');
@@ -85,7 +85,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.1e_50'),'設定画面に「v0.5.1e_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.2_50'),'設定画面に「v0.5.1e_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -256,10 +256,7 @@ await p.evaluate(()=>{V='home';sh=null;render()});
 ok(await p.evaluate(()=>getComputedStyle(document.querySelector('.stk')).position)==='sticky','見出し(ホーム)が固定される');
 await p.evaluate(()=>{V='list';render()});ok(await p.locator('.stk').count()===1,'見出し(問題一覧)が固定される');
 await p.evaluate(()=>{V='an';render()});ok(await p.locator('.stk').count()===1,'見出し(分析)が固定される');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('見出しを固定（テスト）'),'設定に固定の切り替えがある');
-await p.click('[data-a=tg][data-i="D.stk"]');ok(await p.evaluate(()=>D.stk)===false,'切り替えで固定をオフにできる');
-await p.evaluate(()=>{V='home';render()});ok(await p.locator('.stk').count()===0,'オフのとき見出しは固定されない');
-await p.evaluate(()=>{D.stk=true;V='list';render()});
+await p.evaluate(()=>{V='list';render()});
 // ---- v0.5.1d 見出し位置・問題管理 ----
 await p.evaluate(()=>{mg=false;V='list';sh=null;render()});
 ok((await p.innerText('.stk h1'))==='問題一覧','通常の問題一覧の見出しは「問題一覧」');
@@ -270,5 +267,69 @@ const tp=async v=>{await p.evaluate(v=>{V=v;sh=null;render()},v);return p.evalua
 const tH=await tp('home'),tL=await tp('list'),tA=await tp('an');
 ok(tH===tL&&+tA.split('/')[0]-+tH.split('/')[0]===20&&tH.split('/')[1]===tA.split('/')[1],'ホーム・問題一覧の見出しは分析より4px上(横位置は同じ)('+tH+','+tL+','+tA+')');
 await p.evaluate(()=>{V='list';render()});
+
+// ---- v0.5.2 ----
+await p.evaluate(()=>{V='home';render()});
+await p.evaluate(()=>{D.tpl.tx=[];D.tpl.mat=[];D.acc=[]});
+// 解答作成の勘定科目ピッカー
+await p.evaluate(()=>{const m=D.tree[0],u=m.us[0],q=u.qs[0];E={uid:u.id,isNew:false,q:clone(q)};E.snap=eSnap();tab='a';V='edit';sh=null;render()});
+await p.evaluate(()=>{const i=document.querySelector('[data-a=acc]');act('acc',i.dataset.i)});
+let tx5=await p.innerText('.sh');
+ok(!tx5.includes('すべて')&&tx5.includes('資産')&&tx5.includes('＋ 勘定科目を追加')&&tx5.includes('編集'),'v0.5.2 ピッカーに「すべて」がなく、追加・編集がある');
+await p.setViewportSize({width:320,height:700});await p.evaluate(()=>{window.__sw=document.querySelector('.chs').scrollWidth-document.querySelector('.chs').clientWidth;document.querySelector('.chs').scrollLeft=120});
+await p.evaluate(()=>act('afl','負債'));
+ok(await p.evaluate(()=>window.__sw>20&&document.querySelector('.chs').scrollLeft>=Math.min(100,window.__sw-2)),'区分を選んでも横スクロール位置が戻らない');
+// 追加
+await p.click('[data-a=aaa]');await p.fill('[data-p="AN.n"]','貯蔵品');await p.click('[data-a=ang][data-i="資産"]');await p.click('[data-a=aok]');
+ok(await p.evaluate(()=>D.acc.length===1&&D.acc[0].n==='貯蔵品'&&D.acc[0].g==='資産'),'勘定科目を追加できる');
+tx5=await p.innerText('.sh');ok(tx5.includes('貯蔵品')&&tx5.includes('追加'),'追加した科目に「追加」タグが付く');
+ok(await p.evaluate(()=>document.querySelector('#acc').innerHTML.includes('貯蔵品')),'追加した科目が入力候補にも入る');
+await p.click('[data-a=aaa]');await p.fill('[data-p="AN.n"]','現金');await p.click('[data-a=aok]');
+ok((await p.innerText('.sh')).includes('同じ名前'),'重複する名称は追加できない');
+await p.click('[data-a=acb]');await p.setViewportSize({width:390,height:844});
+// 編集・削除
+await p.click('[data-a=tex]');
+ok(await p.locator('[data-a=accd]').count()===1&&(await p.innerText('.sh')).includes('勘定科目を編集'),'編集モードでは追加した科目だけに削除が出る');
+await p.evaluate(()=>{const g=D.tree[0].us[0].qs[0];E.q.parts[0].a='貯蔵品'});
+await p.click('[data-a=accd]');
+ok(await p.evaluate(()=>D.acc.length===0&&E.q.parts[0].a==='貯蔵品'),'削除しても使用済みの解答は変わらない');
+await p.click('[data-a=tex]');await p.click('.sh button[data-a=shx]');
+// 出題画面では追加・編集なし
+await p.evaluate(()=>{E=null;V='home';render()});
+await p.evaluate(()=>{S=null});
+// 問題文テンプレート
+await p.evaluate(()=>{const m=D.tree[0],u=m.us[0],q=u.qs[0];E={uid:u.id,isNew:false,q:clone(q)};E.snap=eSnap();E.q.tx='次の取引を仕訳せよ。\n商品を掛けで仕入れた。';tab='q';V='edit';sh=null;render()});
+await p.click('[data-a=tpl][data-i=tx]');
+ok((await p.innerText('.sh')).includes('問題文テンプレート'),'問題文テンプレートのシートが開く');
+await p.click('[data-a=tsv]');await p.fill('[data-p="TS.v"]','仕訳の基本文');await p.click('[data-a=tsok]');
+ok(await p.evaluate(()=>D.tpl.tx.length===1&&D.tpl.tx[0].n==='仕訳の基本文'),'問題文をテンプレートに保存できる');
+await p.evaluate(()=>{E.q.tx='';sh=null;render()});
+await p.click('[data-a=tpl][data-i=tx]');await p.click('[data-a=tpu]');
+ok(await p.evaluate(()=>E.q.tx.includes('掛けで仕入れた')),'テンプレートから問題文を呼び出せる');
+await p.click('[data-a=tpl][data-i=tx]');await p.click('[data-a=tex]');await p.click('[data-a=trn]');await p.fill('[data-p="TR.v"]','名前変更後');await p.click('[data-a=trok]');
+ok(await p.evaluate(()=>D.tpl.tx[0].n==='名前変更後'),'テンプレート名を変更できる');
+await p.click('[data-a=tdl]');ok(await p.evaluate(()=>D.tpl.tx.length===0),'テンプレートを削除できる');
+await p.evaluate(()=>{sh=null;TE=false;render()});
+// 資料テンプレート・資料削除確認
+await p.evaluate(()=>{E.q.mats.push(newMat('trial'));ri=E.q.mats.length-1;V='res';sh=null;render()});
+await p.click('[data-a=tsm]');await p.fill('[data-p="TS.v"]','試算表の型');await p.click('[data-a=tsok]');
+ok(await p.evaluate(()=>D.tpl.mat.length===1&&D.tpl.mat[0].m.t==='trial'),'資料をテンプレートに保存できる');
+const nm0=await p.evaluate(()=>E.q.mats.length);
+await p.click('[data-a=mrm]');
+ok((await p.innerText('.sh')).includes('を削除')&&(await p.evaluate(()=>E.q.mats.length))===nm0,'資料削除の前に確認が出る');
+await p.click('.sh [data-a=shx]');ok((await p.evaluate(()=>E.q.mats.length))===nm0,'キャンセルすると資料は消えない');
+await p.click('[data-a=mrm]');await p.click('[data-a=mdr2]');
+ok((await p.evaluate(()=>E.q.mats.length))===nm0-1,'確認後に資料が削除される');
+await p.evaluate(()=>{sh='pick';render()});
+ok((await p.innerText('.sh')).includes('テンプレートから選ぶ'),'資料の種類にテンプレートから選ぶがある');
+await p.click('[data-a=tpl][data-i=mat]');
+ok((await p.innerText('.sh')).includes('試算表の型')&&(await p.innerText('.sh')).includes('1行'),'資料テンプレート一覧に名前と概要が出る');
+await p.click('[data-a=tpu]');
+ok(await p.evaluate(n=>V==='res'&&E.q.mats.length===n,nm0),'資料テンプレートから資料を追加できる');
+// 解答履歴の削除連動
+const qid=await p.evaluate(()=>{const q=D.tree[0].us[0].qs[0];D.hs.push({q:q.id,t:Date.now(),ok:true,sec:30});E=null;V='list';render();return q.id});
+await p.evaluate(id=>{MT={k:'q',id};sh='del';render()},qid);await p.click('[data-a=mdel2]');
+ok(await p.evaluate(id=>!D.hs.some(h=>h.q===id),qid),'問題を削除すると解答履歴も消える');
+ok(await p.evaluate(()=>{const x=pay();return !!x.tpl&&!!x.acc}),'テンプレートと追加科目がバックアップ対象に含まれる');
 ok(errs.length==0,'JSエラーなし '+errs.join(' / '));
 await b.close();srv.close()})();
