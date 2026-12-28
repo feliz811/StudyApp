@@ -7,7 +7,7 @@ const DB=(()=>{
   return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k))};
 })();
 
-const K='bk1',VER='0.5.2a',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
+const K='bk1',VER='0.5.2b',$=s=>document.querySelector(s),p=n=>String(n).padStart(2,'0');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const blankAns=()=>({t:'journal',h:'',unit:'円',multi:false,opts:[{x:'',ok:true},{x:'',ok:false},{x:'',ok:false}],j:{d:[{a:'',v:''}],c:[{a:'',v:''}]},num:'',ta:'',td:[{a:'',v:''},{a:'',v:''}],tc:[{a:'',v:''}],tr:{rows:[{a:'',d:'',c:''}],sum:false}});
 const Q=(n,lv,tg,tx,mats,ans)=>({id:uid(),n,lv,tg,tx,mats,parts:[{...blankAns(),...ans}]});
@@ -135,7 +135,7 @@ const ghsv=()=>H('接続の設定')+lab('バックアップ先のリポジトリ
 const nav=()=>`<nav class="nav">${[['home','ホーム','M3 11l9-8 9 8v10H3z'],['list','問題一覧','M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1'],['an','分析','M4 20V10M10 20V4M16 20v-7M22 20H2']].map(x=>`<button data-a="${x[0]}" class="${V==x[0]?'on':''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="${x[2]}"/></svg>${x[1]}</button>`).join('')}</nav>`;
 /* ---- 問題一覧 ---- */
 const dots=b=>b?`<button data-a="menu" data-i="${b[0]}" data-j="${b[1]}" class="ic" aria-label="操作メニュー" style="font-size:22px;color:var(--gr)">⋯</button>`:'';
-function list(){let h=`<div${SK()} style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:28px;position:relative;top:-4px">${mg?'問題管理':'問題一覧'}</h1><button data-a="mg" class="bl" style="height:44px;padding:0 4px;font-size:16px">${mg?'完了':'管理'}</button></div>${D.drafts.length?`<button data-a="dr" style="display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:14px;background:var(--sf);margin-top:6px;text-align:left"><span style="flex:1;font-size:15px">下書き</span><span class="g" style="font-size:13px">${D.drafts.length} / ${DMAX}件</span><span class="g">›</span></button>`:''}<div style="margin-top:12px">`;
+function list(){const nd=D.drafts.length,nx=xT().length,bx=(t,sub,on)=>`<div style="font-size:14px;color:${on?'var(--bl)':'var(--gr)'};font-weight:700;white-space:nowrap">${t}</div><div class="g" style="font-size:11.5px;margin-top:1px;white-space:nowrap">${sub}</div>`,bs='flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:9px 12px;border-radius:14px;background:var(--sf);text-align:left',bar=mg?`<div style="display:flex;gap:8px;margin-top:6px"><button data-a="dr" style="${bs}"><div style="flex:1;min-width:0">${bx('下書き',nd+' / '+DMAX+'件',nd>0)}</div><span class="g">›</span></button><button data-a="xg" style="${bs}"><div style="flex:1;min-width:0">${bx('解説をAIで入力','未入力 '+nx+'問',nx>0)}</div><span class="g">›</span></button></div>`:nd?`<button data-a="dr" style="display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:14px;background:var(--sf);margin-top:6px;text-align:left"><span style="flex:1;font-size:15px">下書き</span><span class="g" style="font-size:13px">${nd} / ${DMAX}件</span><span class="g">›</span></button>`:'';let h=`<div${SK()}><div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:28px;position:relative;top:-4px">${mg?'問題管理':'問題一覧'}</h1><button data-a="mg" class="bl" style="height:44px;padding:0 4px;font-size:16px">${mg?'完了':'管理'}</button></div>${bar}</div><div style="margin-top:12px">`;
 const hd=(id,pad,t,c,k)=>`<div class="row" style="padding-left:${pad}px"><button data-a="tgl" data-i="${id}" data-j="${k}" style="flex:1;display:flex;align-items:center;gap:10px;min-height:64px;text-align:left"><span class="g" style="width:14px">${k=='u'?(D.eo[id]?'⌄':'›'):(D.ex[id]?'›':'⌄')}</span><span style="flex:1;font-size:17px">${esc(t)}</span><span class="g" style="font-size:14px">${c}問</span></button>${mg?dots([k,id]):''}</div>`;
 D.tree.forEach(m=>{h+=hd(m.id,0,m.n,nq(m),'m');if(D.ex[m.id])return;
 m.us.forEach(u=>{h+=hd(u.id,16,u.n,u.qs.length,'u');if(!D.eo[u.id])return;
@@ -143,7 +143,7 @@ u.qs.forEach(q=>{const l=lastOf(q.id),g=+q.tg,ic=l?(l.ok?'<svg width="18" height
 h+=`<div class="row" style="padding-left:44px"><button data-a="${mg?'menu':'solve'}" data-i="${mg?'q':q.id}" data-j="${q.id}" style="flex:1;min-width:0;min-height:56px;text-align:left;display:flex;gap:8px;align-items:center">${mg?'':ic}<span class="ell" style="flex:1;min-width:0">${esc(q.n)}</span>${mg?'':`<span class="tag ${q.lv=='応用'?'ap':''}">${esc(q.lv||'基本')}${g?`<i>/</i><b>${g}</b>分`:''}</span>`}</button>${mg?dots(['q',q.id]):''}</div>`});
 if(mg)h+=`<button data-a="qnew" data-i="${u.id}" class="lk" style="margin:6px 0 6px 44px">＋ 問題を追加</button><br>`});
 if(mg)h+=`<button data-a="newu" data-i="${m.id}" class="lk" style="margin:6px 0 6px 16px">＋ 単元を追加</button><br>`});
-if(mg)h+=`<button data-a="newm" class="lk" style="margin-top:8px">＋ 教材を追加</button>`+`<button data-a="xg" style="display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;padding:12px 14px;border-radius:14px;background:var(--sf);text-align:left"><div style="flex:1"><div style="font-size:15px;color:var(--bl);font-weight:700">解説をAIで入力</div><div class="g" style="font-size:12px;margin-top:2px">解説が未入力の問題：${xT().length}問</div></div><span class="g">›</span></button>`;
+if(mg)h+=`<button data-a="newm" class="lk" style="margin-top:8px">＋ 教材を追加</button>`;
 if(!D.tree.length)h+='<div class="g">教材がありません。「管理」から追加できます</div>';
 return h+'</div>'}
 /* ---- 資料の表示(共通) ---- */
@@ -296,7 +296,7 @@ if(a.t=='t')b+=`<div style="text-align:center;font-weight:700;font-size:16px;pad
 return b}
 function resHtml(){const P_=S.q.parts,ok=S.ok,n=P_.length,k=S.oks.filter(Boolean).length;let b=`<div style="display:flex;align-items:center;gap:10px;margin:2px 0 ${n>1&&!ok?6:12}px"><div style="width:28px;height:28px;border-radius:14px;background:${ok?'var(--gn)':RD};color:#08111f;display:flex;align-items:center;justify-content:center;font-weight:700">${ok?'✓':'×'}</div><div style="font-size:17px;font-weight:700;color:${ok?'var(--gn)':RD}">${ok?'正解':'不正解'}</div></div>`;
 if(n>1&&!ok)b+=`<div class="g" style="margin:0 0 14px">${n}つの解答欄のうち、${k}つが正解です</div>`;
-return b+P_.map((a,i)=>{const o=S.oks[i],body=hdRow(a,i,n,n>1?o:undefined)+resPart(a,S.ps[i],o);return n>1?`<div style="margin-bottom:18px">${body}</div>`:body}).join('')+(S.q.ex?`<div style="height:1px;background:var(--lt);margin:6px 0 12px"></div><div class="g" style="margin-bottom:8px">解説</div><div style="font-size:14px;line-height:1.8;white-space:pre-wrap">${esc(S.q.ex)}</div>`:'')}
+return b+P_.map((a,i)=>{const o=S.oks[i],body=hdRow(a,i,n,n>1?o:undefined)+resPart(a,S.ps[i],o);return n>1?`<div style="margin-bottom:18px">${body}</div>`:body}).join('')+(S.q.ex?`<div style="height:1px;background:var(--lt);margin:6px 0 12px"></div><div class="g" style="margin-bottom:8px">解説</div><div style="font-size:14px;line-height:1.8;white-space:pre-wrap">${esc(S.q.ex).replace(/\*\*(.+?)\*\*/g,'<b style="color:var(--bl)">$1</b>')}</div>`:'')}
 /* ---- 演習 ---- */
 function solPart(a,s,pi){const B='S.ps.'+pi,OL='outline:2px solid var(--bl);outline-offset:-2px;';let h='',lbl='解答';
 if(a.t=='choice'){lbl=a.multi?'解答':'解答（1つ選ぶ）';h=a.opts.map((o,i)=>{const on=s.sel.includes(i);return `<button data-a="pk" data-i="${pi}.${i}" style="display:flex;gap:12px;align-items:center;width:100%;margin-bottom:8px;padding:12px 14px;border-radius:12px;background:var(--sf);border:1px solid ${on?'var(--bl)':'transparent'};text-align:left"><span style="width:28px;height:28px;flex:none;border-radius:${a.multi?'8':'14'}px;box-sizing:border-box;${on?'background:var(--bl);color:var(--onb)':'border:2px solid var(--gr)'};display:flex;align-items:center;justify-content:center;font-weight:700">${on?'✓':''}</span><span style="flex:1;line-height:1.5">${esc(o.x)||'(空欄)'}</span></button>`}).join('')}
@@ -341,8 +341,8 @@ const xPrompt=()=>{const L=xT().slice(0,10);return `あなたは税理士試験�
 
 【書き方】
 ・分類が「基本」の問題：2〜3文で、要点だけ。何をどの勘定で処理するか、答えの根拠だけを書く。背景説明や別解は不要。
-・分類が「応用」の問題：最初に計算に必要な数字を一覧で整理し、次に手順を1ステップずつ、各ステップで何を求めているかを添えて示し、最後に答えとのつながりを一言で確認する。ゆっくり丁寧に。
-・装飾の記号（#、*、- など）は使わず、改行と空行だけで読みやすく書く。用語・勘定科目名は問題文と答えのとおりにする。
+・分類が「応用」の問題：最初に計算に必要な数字を一覧で整理し、次に手順を1ステップずつ、各ステップで何を求めているかを添えて示す。ゆっくり丁寧に。
+・答えにそのまま使う数字（最終的な答えの数値や、答えの欄にそのまま入る金額）だけを、**でくくる（例：**32,500**円）。くくるのは答えに直接使う数字だけにする。\n・**以外の装飾の記号（#、*、- など）は使わず、改行と空行だけで読みやすく書く。用語・勘定科目名は問題文と答えのとおりにする。
 
 【返答の形式】
 コード枠の中に、次の形のJSONだけを書いてください。キーは各問題のIDをそのまま、値は解説の文章です（改行は\\nで表す）。
