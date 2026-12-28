@@ -85,7 +85,7 @@ other();await p.click('[data-a=gnow]');await p.waitForTimeout(400);await p.click
 ok((await p.innerText('body')).includes('現在のデータは上書きされます'),'「GitHubから復元」で復元の確認に進む');
 await p.click('[data-a=rest2]');await p.waitForTimeout(200);
 ok(await p.evaluate(()=>D.gh.rev)===50,'復元すると番号を引き継ぐ(_50)');
-await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.2_50'),'設定画面に「v0.5.1e_50」と表示される');
+await p.evaluate(()=>{V='set';render()});ok((await p.innerText('main')).includes('v0.5.2a_50'),'設定画面に「v0.5.1e_50」と表示される');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;D.exam.n='自動テスト';ghAuto()});await p.waitForTimeout(500);
 ok(gh.puts===before+2&&JSON.parse(gh.file).data.exam.n==='自動テスト','自動バックアップ(日付が変わり、変更があれば実行)');
 await p.evaluate(()=>{D.gh.last=Date.now()-3*864e5;ghAuto()});await p.waitForTimeout(300);ok(gh.puts===before+2,'変更がなければ自動バックアップしない');
@@ -331,5 +331,30 @@ const qid=await p.evaluate(()=>{const q=D.tree[0].us[0].qs[0];D.hs.push({q:q.id,
 await p.evaluate(id=>{MT={k:'q',id};sh='del';render()},qid);await p.click('[data-a=mdel2]');
 ok(await p.evaluate(id=>!D.hs.some(h=>h.q===id),qid),'問題を削除すると解答履歴も消える');
 ok(await p.evaluate(()=>{const x=pay();return !!x.tpl&&!!x.acc}),'テンプレートと追加科目がバックアップ対象に含まれる');
+
+// ---- v0.5.2a 解説 ----
+await p.evaluate(()=>{V='list';mg=true;sh=null;render()});
+ok((await p.innerText('main')).includes('解説をAIで入力'),'管理モードに「解説をAIで入力」がある');
+const n0=await p.evaluate(()=>xT().length);
+await p.click('[data-a=xg]');
+ok((await p.innerText('.sh')).includes('解説が未入力の問題 '+n0+'問'),'未入力の問題数が表示される');
+const pr=await p.evaluate(()=>xPrompt());
+ok(pr.includes('ID: ')&&pr.includes('問題文:')&&pr.includes('答え')&&pr.includes('基本')&&pr.includes('応用'),'依頼文に問題・答え・分類が入る');
+ok(pr.includes('改行は\\nで表す'),'依頼文に改行の指示が入る');
+const q0=await p.evaluate(()=>xT()[0].id);
+await p.evaluate(()=>{act('xpo')});
+await p.evaluate(id=>{XB.v='```json\n{"'+id+'":"売上原価の解説です。\\n二行目。","zzz":"x"}\n```';render()},q0);
+ok((await p.innerText('.sh')).includes('1問分の解説を読み取りました'),'貼り付けた返答を読み取れる');
+await p.click('[data-a=xok]');await p.click('[data-a=xapply]');
+ok(await p.evaluate(id=>allQ().find(x=>x.q.id===id).q.ex.includes('二行目'),q0)&&await p.evaluate(()=>xT().length)===n0-1,'解説が取り込まれ、未入力数が減る');
+await p.evaluate(id=>{XB={v:'{"'+id+'":"上書き"}',e:'',m:''}},q0);
+ok(await p.evaluate(()=>xParse().n)===0,'すでに解説がある問題は上書きしない');
+await p.evaluate(()=>{XB={v:'あいうえお',e:'',m:''}});
+ok((await p.evaluate(()=>xParse().e)).includes('読み込めません'),'形式が違う返答はエラーになる');
+await p.evaluate(()=>{mg=false;sh=null;V='list';render()});
+const qq=await p.evaluate(id=>{const q=allQ().find(x=>x.q.id===id).q;S={q,ok:true,oks:q.parts.map(()=>true),ps:q.parts.map(a=>clone(a))};return q.parts.length},q0);
+ok(await p.evaluate(()=>resHtml().includes('解説')&&resHtml().includes('二行目')),'結果画面に解説が表示される');
+ok(await p.evaluate(()=>pay().tree.some(m=>m.us.some(u=>u.qs.some(q=>q.ex)))),'解説がバックアップに含まれる');
+await p.evaluate(()=>{S=null;V='home';sh=null;render()});
 ok(errs.length==0,'JSエラーなし '+errs.join(' / '));
 await b.close();srv.close()})();
